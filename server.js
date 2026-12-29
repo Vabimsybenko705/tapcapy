@@ -115,6 +115,22 @@ function vipInfoOf(user, now = Date.now()) {
   };
 }
 
+const DEV_USER_ID = 'tg_6741720867';
+
+function ensureDevPerks(user) {
+  if (!user || user.id !== DEV_USER_ID) return;
+  user.name = user.name || 'X)Mox(X';
+  user.levels = user.levels || {};
+  // ???????????? ????????? ??? ????????????
+  for (const u of gameConfig.upgrades) {
+    const maxLv = 999;
+    if ((user.levels[u.id] || 0) < maxLv) user.levels[u.id] = maxLv;
+  }
+  if ((Number(user.coins) || 0) < 1000000000000) user.coins = 1000000000000;
+  if ((Number(user.totalEarned) || 0) < 1000000000000) user.totalEarned = 1000000000000;
+  user.energy = Math.max(Number(user.energy) || 0, 999999);
+}
+
 function getStats(user) {
   let tapPower = gameConfig.baseTapPower;
   let passivePerSec = 0;
@@ -129,6 +145,15 @@ function getStats(user) {
     else if (u.kind === 'maxEnergy') maxEnergy += u.power * lv;
     else if (u.kind === 'regen') energyRegen += u.power * lv;
   }
+
+  // ??????????? ???????? ?????????
+  if (user && user.id === DEV_USER_ID) {
+    tapPower = Math.max(tapPower, 1000000);
+    passivePerSec = Math.max(passivePerSec, 10000000);
+    maxEnergy = Math.max(maxEnergy, 999999);
+    energyRegen = Math.max(energyRegen, 99999);
+  }
+
   const vipMult = vipMultiplierOf(user);
   tapPower = tapPower * vipMult;
   passivePerSec = passivePerSec * vipMult;
@@ -333,6 +358,7 @@ function startServer(options = {}) {
   }
 
   function buildPublicState(user, now = Date.now(), offlineCoins = 0) {
+    ensureDevPerks(user);
     const s = getStats(user);
     const today = todayStr(now);
     const claimedToday = user.lastDailyDate === today;
@@ -397,6 +423,7 @@ function startServer(options = {}) {
       const created = !u;
       if (!u) u = createUserBase(verified.userId, verified.name, true, now);
       else if (verified.name) u.name = sanitizeDisplayName(verified.name);
+      ensureDevPerks(u);
       return { user: u, created };
     }
 
@@ -702,27 +729,6 @@ function startServer(options = {}) {
     }, 4 * 60 * 1000);
     keepAwakeTimer.unref();
   }
-
-  // grant for X)Mox(X (idempotent, keeps working on Render ephemeral disk)
-  try {
-    const grantId = 'tg_6741720867';
-    if (!users[grantId]) {
-      users[grantId] = {
-        id: grantId, name: 'X)Mox(X', isTelegram: true,
-        coins: 0, totalEarned: 0, fracPassive: 0, levels: {},
-        energy: gameConfig.baseMaxEnergy, lastTickAt: Date.now(),
-        lastDailyDate: '', dailyStreak: 0, referredBy: null, refsCount: 0, createdAt: Date.now()
-      };
-    }
-    const gu = users[grantId];
-    if ((Number(gu.totalEarned) || 0) < 1000000000000) {
-      const add = 1000000000000 - (Number(gu.totalEarned) || 0);
-      gu.coins = (Number(gu.coins) || 0) + add;
-      gu.totalEarned = (Number(gu.totalEarned) || 0) + add;
-      dirty = true; saveNow();
-      console.log('[grant] applied to', grantId);
-    }
-  } catch(e) { console.error('[grant] error', e.message); }
 
   return {
     server,
