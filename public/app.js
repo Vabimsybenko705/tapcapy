@@ -105,13 +105,26 @@
 
   // ---------- Вкладки ----------
   function switchTab(tab) {
+    if (currentTab === tab) return;
     currentTab = tab;
     for (const name of ['game', 'shop', 'bonus', 'top']) {
-      $('view-' + name).classList.toggle('hidden', name !== tab);
+      const el = $('view-' + name);
+      const show = name === tab;
+      el.classList.toggle('hidden', !show);
+      if (show) {
+        el.style.animation = 'none';
+        // restart animation
+        void el.offsetHeight;
+        el.style.animation = '';
+      }
     }
     document.querySelectorAll('.nav-btn').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.tab === tab);
     });
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch { window.scrollTo(0,0); }
+    if (inTelegram && tg && tg.HapticFeedback) {
+      try { tg.HapticFeedback.selectionChanged(); } catch {}
+    }
     if (tab === 'top') loadLeaderboard();
     if (tab === 'shop') updateShopUI();
     if (tab === 'bonus') { updateBonusUI(); updateVipUI(); }
@@ -592,6 +605,7 @@
   setInterval(() => { if (currentTab === 'top') loadLeaderboard(); }, 10000);
 
   $('modalBtn').addEventListener('click', () => $('modalOverlay').classList.add('hidden'));
+  $('modalOverlay').addEventListener('click', (e) => { if (e.target === $('modalOverlay')) $('modalOverlay').classList.add('hidden'); });
   $('retryBtn').addEventListener('click', () => initGame(true));
 
   // ---------- Применение ответа сервера ----------
