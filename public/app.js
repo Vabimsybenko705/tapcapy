@@ -107,7 +107,7 @@
   function switchTab(tab) {
     if (currentTab === tab) return;
     currentTab = tab;
-    for (const name of ['game', 'shop', 'bonus', 'top']) {
+    for (const name of ['game','shop','bonus','airdrop','top']) {
       const el = $('view-' + name);
       const show = name === tab;
       el.classList.toggle('hidden', !show);
@@ -127,7 +127,7 @@
     }
     if (tab === 'top') loadLeaderboard();
     if (tab === 'shop') updateShopUI();
-    if (tab === 'bonus') { updateBonusUI(); updateVipUI(); }
+    if (tab === 'bonus') { updateBonusUI(); updateVipUI(); } if (tab === 'airdrop' && window.renderAirdrop) { window.renderAirdrop(); }
   }
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -609,6 +609,9 @@
   $('retryBtn').addEventListener('click', () => initGame(true));
 
   // ---------- Применение ответа сервера ----------
+  window.__tapApi = api;
+  window.__tapToast = toast;
+  window.__tapApplyState = (s)=>applyState(s);
   function applyState(s) {
     if (!s || !s.ok) return;
     state = s;
@@ -641,7 +644,7 @@
 
       // Поддержка ссылки вида /?tab=bonus (кнопки бота открывают нужную вкладку)
       const tabParam = new URLSearchParams(window.location.search).get('tab');
-      if (tabParam && ['game', 'shop', 'bonus', 'top'].indexOf(tabParam) >= 0) {
+      if (tabParam && ['game','shop','bonus','airdrop','top'].indexOf(tabParam) >= 0) {
         switchTab(tabParam);
       }
     } catch (err) {

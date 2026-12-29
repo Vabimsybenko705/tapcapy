@@ -254,7 +254,8 @@ function startServer(options = {}) {
       dailyStreak: 0,
       referredBy: null,
       refsCount: 0,
-      createdAt: now
+      createdAt: now,
+      tasksClaimed: {}
     };
     users[id] = u;
     dirty = true;
@@ -401,8 +402,13 @@ function startServer(options = {}) {
       config: {
         gameName: gameConfig.gameName,
         gameEmoji: gameConfig.gameEmoji,
-        currencyName: gameConfig.currencyName
+        currencyName: gameConfig.currencyName,
+        tokenSymbol: gameConfig.tokenSymbol || '$MISHKA',
+        tokenName: gameConfig.tokenName || 'Mishka Token',
+        listingStatus: gameConfig.listingStatus || 'Скоро листинг'
       },
+      tokenomics: gameConfig.tokenomics || null,
+      tasks: (gameConfig.tasks || []).map(t => ({ ...t, claimed: !!(user.tasksClaimed && user.tasksClaimed[t.id]) })),
       vip: vipInfoOf(user),
       vipPlans: gameConfig.vipPlans.map(p => ({ id: p.id, name: p.name, desc: p.desc, stars: p.stars, days: p.days, multiplier: p.multiplier })),
       allowDevAuth: allowDevAuthFinal,
@@ -651,6 +657,32 @@ function startServer(options = {}) {
             console.error('Ошибка создания Stars invoice:', e.message);
             return sendJson(res, 500, { ok: false, error: 'Не удалось создать оплату Stars: ' + e.message });
           }
+        }
+
+        if (pathname === '/api/task/claim') {
+          const auth = authenticate(body, now);
+          if (auth.error) return sendJson(res, auth.status || 401, { ok: false, error: auth.error });
+          const task = (gameConfig.tasks || []).find(t => t.id === body.taskId);
+          if (!task) return sendJson(res, 400, { ok: false, error: 'Задание не найдено', state: buildPublicState(auth.user, now) });
+          auth.user.tasksClaimed = auth.user.tasksClaimed || {};
+          if (auth.user.tasksClaimed[task.id]) {
+            return sendJson(res, 400, { ok: false, error: 'Награда уже получена', state: buildPublicState(auth.user, now) });
+          }
+          // простая анти-абьюз проверка для некоторых заданий
+          if (task.id === 'tap_1000' && (auth.user.totalEarned || 0) < 1000) {
+            return sendJson(res, 400, { ok: false, error: 'Сначала сделайте 1000 тапов/монет', state: buildPublicState(auth.user, now) });
+          }
+          if (task.id === 'invite_1' && (auth.user.refsCount || 0) < 1) {
+            return sendJson(res, 400, { ok: false, error: 'Сначала пригласите 1 друга', state: buildPublicState(auth.user, now) });
+          }
+          if (task.id === 'daily_3' && (auth.user.dailyStreak || 0) < 3) {
+            return sendJson(res, 400, { ok: false, error: 'Нужна серия входов 3 дня', state: buildPublicState(auth.user, now) });
+          }
+          auth.user.tasksClaimed[task.id] = Date.now();
+          auth.user.coins = (Number(auth.user.coins)||0) + Number(task.reward||0);
+          auth.user.totalEarned = (Number(auth.user.totalEarned)||0) + Number(task.reward||0);
+          dirty = true;
+          return sendJson(res, 200, Object.assign(buildPublicState(auth.user, now), { claimedTaskReward: task.reward }));
         }
 
         if (pathname === '/api/leaderboard') {

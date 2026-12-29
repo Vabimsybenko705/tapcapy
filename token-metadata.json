@@ -1,0 +1,7 @@
+{
+  "name": "Mishka Token",
+  "symbol": "MISHKA",
+  "description": "MISHKA is the community token for the TapMishka Telegram mini app.",
+  "decimals": 9,
+  "image": "https://tapcapy.onrender.com/tapmishka-avatar.svg"
+}
