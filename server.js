@@ -742,7 +742,7 @@ function startServer(options = {}) {
           }
 
           if (task.id === 'partner_invite_3' && (auth.user.refsCount || 0) < 3) {
-            return sendJson(res, 400, { ok: false, error: '??????? ?????????? 3 ??????', state: buildPublicState(auth.user, now) });
+            return sendJson(res, 400, { ok: false, error: 'Сначала пригласите 3 друзей', state: buildPublicState(auth.user, now) });
           }          auth.user.tasksClaimed[task.id] = Date.now();
           auth.user.coins = (Number(auth.user.coins)||0) + Number(task.reward||0);
           auth.user.totalEarned = (Number(auth.user.totalEarned)||0) + Number(task.reward||0);
