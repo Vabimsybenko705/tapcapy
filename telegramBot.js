@@ -1,7 +1,7 @@
 // Работа с Telegram через официальный Bot API.
 // Автоматически использует системный прокси Windows, если он включён (например, локальный VPN-клиент),
 // а на Linux-сервере (хостинг/VPS) ходит напрямую.
-'use strict';
+// 'use strict';
 
 const { execSync } = require('child_process');
 const { fetch: undiciFetch, ProxyAgent } = require('undici');
@@ -85,7 +85,7 @@ async function callTelegramApi(token, method, payload = {}, timeoutMs = 30000, f
 // Принимает только настоящий публичный HTTPS-адрес с латинским доменом (без кириллических заглушек и портов, которые Telegram запрещает для WebApp).
 function normalizeWebAppUrl(input) {
   if (!input || typeof input !== 'string') return '';
-  const m = input.match(/https:\/\/[A-Za-z0-9._~:/?#[\]@!$&'()*+,;=%-]+/i);
+  const m = input.match(/https:\/\/[A-Za-z0-9._~:/?#[\]@!\$&'()*+,;=%-]+/i);
   if (!m) return '';
   const candidate = m[0].replace(/[.,;:!?)\]]+$/g, '');
   try {
@@ -156,8 +156,7 @@ function createBotController(options) {
       api('setMyCommands', {
         commands: [
           { command: 'start', description: 'Играть и открыть меню' },
-          { command: 'referral', description: 'Пригласить друзей за бонус' },
-          { command: 'donate', description: 'Купить VIP за деньги' }
+          { command: 'referral', description: 'Пригласить друзей за бонус' }
         ]
       })
     ];
@@ -182,11 +181,6 @@ function createBotController(options) {
     return { botUsername, botName };
   }
 
-  function buildRefLink(userTelegramId) {
-    const uname = getBotUsername();
-    return uname ? `https://t.me/${uname}?start=ref_${userTelegramId}` : '';
-  }
-
   function buildMainKeyboard(fromId) {
     const refLink = buildRefLink(fromId);
     const shareText = encodeURIComponent(
@@ -196,7 +190,6 @@ function createBotController(options) {
     const publicUrl = validPublicUrl();
     if (publicUrl) {
       rows.push([{ text: `🎮 Играть в ${cfg.gameName}`, web_app: { url: publicUrl } }]);
-      rows.push([{ text: `🛍 VIP-услуги`, web_app: { url: publicUrl + '/?tab=bonus' } }]);
     }
     if (refLink) {
       rows.push([{
@@ -232,10 +225,9 @@ function createBotController(options) {
         '',
         'Что можно делать:',
         '• Тапать по капибаре и получать монеты',
-        '• Покупать улучшения — доход идёт каждую секунду, даже пока ты офлайн',
+        '• Пurchasing улучшения — доход идёт каждую секунду, даже пока ты офлайн',
         `• Забирать ежедневный бонус (до ${cfg.dailyRewards[cfg.dailyRewards.length - 1]} монет)`,
         `• Приглашать друзей: тебе +${cfg.referralBonusCoins} и другу +${cfg.refereeBonusCoins}`,
-        '• Поддержать капибара: купи VIP — буст монет (коэффициент заработка) за 300/750/1400 ₽',
         ''
       ];
       if (refLink) lines.push(`Твоя ссылка для друзей:\n${refLink}`);
@@ -259,17 +251,6 @@ function createBotController(options) {
         `Приглашено друзей: ${user.refsCount || 0}\nНаграда за друга: +${cfg.referralBonusCoins} монет.\n\nТвоя ссылка:\n${refLink}\n\nНажми кнопку ниже, чтобы отправить её в чат друзьям:`,
         lastRow ? { inline_keyboard: lastRow } : undefined
       );
-    }
-
-    if (cmd === '/donate') {
-      const publicUrl = validPublicUrl();
-      if (!publicUrl) return;
-      await sendWithKeyboard(
-        chatId,
-        'Купите VIP в игре — откроется вкладка «Бонусы» с кнопкой покупки.',
-        [{ text: '💎 VIP-услуги', web_app: { url: publicUrl + '/?tab=bonus' } }]
-      );
-      return;
     }
   }
 

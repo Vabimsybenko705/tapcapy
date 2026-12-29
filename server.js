@@ -1,6 +1,6 @@
 // Сервер игры «ТапКапи»: отдаёт игру в браузер/Telegram, хранит балансы в базе (data/db.json),
 // защищает от накрутки и проверяет подлинность игрока Telegram по цифровой подписи initData.
-'use strict';
+// 'use strict';
 
 const http = require('http');
 const fs = require('fs');
@@ -9,7 +9,6 @@ const crypto = require('crypto');
 
 const gameConfig = require('./gameConfig');
 const { createBotController, normalizeWebAppUrl } = require('./telegramBot');
-const { createBackupClient } = require('./dbBackup');
 
 const ROOT_DIR = __dirname;
 const DATA_DIR = path.join(ROOT_DIR, 'data');
@@ -48,75 +47,6 @@ function getBotToken(override) {
   return '';
 }
 
-// ---------- YooKassa (платёжный провайдер для VIP) ----------
-function getYookassaCredentials() {
-  if (process.env.YOOKASSA_SHOP_ID && process.env.YOOKASSA_SECRET_KEY) {
-    return { shopId: process.env.YOOKASSA_SHOP_ID, secretKey: process.env.YOOKASSA_SECRET_KEY };
-  }
-  const candidates = [
-    path.join(ROOT_DIR, 'deploy-secrets.json'),
-    'C:\\Users\\vabim\\AppData\\Local\\tapcapy-secrets\\deploy-secrets.json'
-  ];
-  for (const p of candidates) {
-    try {
-      const data = JSON.parse(fs.readFileSync(p, 'utf8'));
-      if (data && typeof data === 'object' && data.yookassaShopId && data.yookassaSecretKey) {
-        return { shopId: data.yookassaShopId, secretKey: data.yookassaSecretKey };
-      }
-    } catch {}
-  }
-  return null;
-}
-
-async function yookassaRequest(method, urlPath, { body, idemKey, fetchImpl } = {}) {
-  const creds = getYookassaCredentials();
-  if (!creds) throw new Error('YooKassa не настроен (нет shopId/secretKey)');
-  const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch : null);
-  if (!doFetch) throw new Error('fetch недоступен в этой среде');
-  const url = 'https://api.yookassa.ru/v3' + urlPath;
-  const headers = { 'Content-Type': 'application/json' };
-  if (idemKey) headers['Idempotency-Key'] = idemKey;
-  headers['Authorization'] = 'Basic ' + Buffer.from(creds.shopId + ':' + creds.secretKey).toString('base64');
-  const res = await doFetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) throw new Error('YooKassa HTTP ' + res.status);
-  if (res.status === 204) return null;
-  return res.json();
-}
-
-async function createVipPayment(plan, returnUrl, fetchImpl) {
-  const idemKey = 'vip-' + crypto.randomUUID();
-  const data = {
-    amount: { value: String(plan.price), currency: plan.currency || 'RUB' },
-    capture: true,
-    confirmation: { type: 'redirect', return_url: returnUrl },
-    description: 'VIP: ' + plan.name
-  };
-  return yookassaRequest('POST', '/payments', { body: data, idemKey, fetchImpl });
-}
-
-async function getVipPayment(paymentId, fetchImpl) {
-  return yookassaRequest('GET', '/payments/' + encodeURIComponent(paymentId), { fetchImpl });
-}
-
-// VIP-буст: коэффициент заработка монет (применяется к начислениям за тапы и пассивный доход, пока VIP активен)
-function vipMultiplierOf(user, now = Date.now()) {
-  if (!user || !user.vip || typeof user.vip.until !== 'number' || now >= user.vip.until) return 1;
-  return typeof user.vip.multiplier === 'number' && user.vip.multiplier > 0 ? user.vip.multiplier : 1;
-}
-
-function vipInfoOf(user, now = Date.now()) {
-  if (!user || !user.vip || typeof user.vip.until !== 'number' || now >= user.vip.until) {
-    return { active: false, multiplier: 1, planId: null, until: null, purchasedAt: null };
-  }
-  return {
-    active: true,
-    multiplier: typeof user.vip.multiplier === 'number' && user.vip.multiplier > 0 ? user.vip.multiplier : 1,
-    planId: user.vip.planId || null,
-    until: user.vip.until,
-    purchasedAt: user.vip.purchasedAt || null
-  };
-}
-
 // ---------- Проверка подписи Telegram WebApp initData ----------
 function verifyInitData(initData, botToken, maxAgeSec = 86400) {
   if (!initData || typeof initData !== 'string' || !botToken) return null;
@@ -145,7 +75,7 @@ function verifyInitData(initData, botToken, maxAgeSec = 86400) {
     const tgUser = JSON.parse(userJson);
     if (!tgUser || typeof tgUser.id !== 'number') return null;
 
-    const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim()
+    const name = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ')
       || (tgUser.username ? '@' + tgUser.username : 'Игрок ' + tgUser.id);
     return { userId: 'tg_' + tgUser.id, name: name.slice(0, 40), isTelegram: true };
   } catch {
@@ -180,16 +110,7 @@ function getStats(user) {
     else if (u.kind === 'maxEnergy') maxEnergy += u.power * lv;
     else if (u.kind === 'regen') energyRegen += u.power * lv;
   }
-  // VIP-буст: пока активен VIP, коэффициент заработка монет применяется ко всем начислениям
-  // (монеты за тапы и пассивный доход масштабируются на коэффициент VIP).
-  const vipMult = vipMultiplierOf(user);
-  tapPower = tapPower * vipMult;
-  passivePerSec = passivePerSec * vipMult;
   return { tapPower, passivePerSec, maxEnergy, energyRegen };
-}
-
-function sanitizeDisplayName(name) {
-  return String(name || 'Игрок').replace(/[\u0000-\u001F<>]/g, '').trim().slice(0, 40) || 'Игрок';
 }
 
 // ---------- Запуск сервера ----------
@@ -214,11 +135,12 @@ function startServer(options = {}) {
   }
 
   const botToken = getBotToken(options.botToken);
-  const explicitAllowDev = options.allowDevAuth ?? process.env.ALLOW_DEV_AUTH;
+
+  let allowDevAuth = options.allowDevAuth ?? process.env.ALLOW_DEV_AUTH;
   // Локальная игра без токена — по умолчанию разрешаем вход из браузера для теста.
   // Когда задан боевой токен бота, вход из браузера по умолчанию закрыт (защита от накрутки).
-  const allowDevAuth = explicitAllowDev !== undefined
-    ? (explicitAllowDev === true || explicitAllowDev === 'true')
+  const allowDevAuthFinal = allowDevAuth !== undefined
+    ? (allowDevAuth === true || allowDevAuth === 'true')
     : !botToken;
 
   let lastSavedAt = Date.now();
@@ -245,61 +167,6 @@ function startServer(options = {}) {
   const offsetFile = path.join(DATA_DIR, 'bot-offset.json');
   const pendingRefBonuses = { };
 
-  // ---------- VIP: покупка услуг за деньги (YooKassa) ----------
-  // Платежи, созданные, но ещё не оплаченные: paymentId -> { userId, planId, createdAt }
-  const pendingVipPayments = new Map();
-
-  function activateVipFor(userId, planId) {
-    const user = users[userId];
-    if (!user) return false;
-    const plan = gameConfig.vipPlans.find(p => p.id === planId);
-    if (!plan) return false;
-    if (user.vip && typeof user.vip.until === 'number' && user.vip.until > Date.now()) return false;
-    const now = Date.now();
-    user.vip = {
-      planId,
-      multiplier: plan.multiplier,
-      days: plan.days,
-      until: now + plan.days * 24 * 60 * 60 * 1000,
-      purchasedAt: now
-    };
-    dirty = true;
-    return true;
-  }
-
-  function findPendingVipPaymentFor(userId) {
-    for (const info of pendingVipPayments.values()) if (info.userId === userId) return info;
-    return null;
-  }
-
-  // Раз в 5 сек проверяем статус платежей YooKassa; после успешной оплаты активируем VIP.
-  const vipPollTimer = setInterval(() => {
-    if (pendingVipPayments.size === 0) return;
-    const now = Date.now();
-    for (const [pid, info] of Array.from(pendingVipPayments.entries())) {
-      if (now - (info.createdAt || now) > 24 * 60 * 60 * 1000) {
-        pendingVipPayments.delete(pid);
-        continue;
-      }
-      getVipPayment(pid, options.yookassaFetchImpl)
-        .then(pay => {
-          if (!pay) return;
-          if (pay.status === 'succeeded') {
-            pendingVipPayments.delete(pid);
-            if (activateVipFor(info.userId, info.planId)) {
-              console.log('  [VIP] ' + info.userId + ' активирован тариф ' + info.planId);
-            } else {
-              console.log('  [VIP] Оплата пришла, но VIP уже был активен или пользователь отсутствует: ' + info.userId);
-            }
-          } else if (pay.status === 'canceled') {
-            pendingVipPayments.delete(pid);
-          }
-        })
-        .catch(() => {});
-    }
-  }, 5000);
-  vipPollTimer.unref();
-
   function createUserBase(id, name, isTelegram, now) {
     const maxE = gameConfig.baseMaxEnergy;
     const u = {
@@ -323,6 +190,51 @@ function startServer(options = {}) {
     return u;
   }
 
+  function ensureTelegramUser(from) {
+    const id = 'tg_' + from.id;
+    let u = users[id];
+    if (!u) {
+      const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || (from.username ? '@' + from.username : 'Игрок ' + from.id);
+      u = createUserBase(id, name, true, Date.now());
+    } else if (from.first_name) {
+      u.name = sanitizeDisplayName([from.first_name, from.last_name].filter(Boolean).join(' '));
+    }
+    return u;
+  }
+
+  // refCode бывает видов: "ref_12345" (из бота), "tg_12345", "dev_abc..." (тестовая ссылка)
+  function resolveReferrerId(refCode) {
+    if (!refCode || typeof refCode !== 'string') return null;
+    const clean = refCode.trim().slice(0, 64);
+    if (/^ref_\d{5,20}$/.test(clean)) return 'tg_' + clean.slice(4);
+    if (/^(tg_\d{5,20}|dev_[A-Za-z0-9_-]{6,64})$/.test(clean)) return clean;
+    return null;
+  }
+
+  function applyReferral(referee, refCode, now = Date.now()) {
+    const referrerId = resolveReferrerId(refCode);
+    if (!referrerId) return false;
+    if (referee.referredBy) return false;
+    if (referrerId === referee.id) return false;
+    // Реферал засчитывается новичкам или тем, кто совсем недавно впервые нажал /start у бота.
+    if (now - referee.createdAt > 24 * 3600 * 1000) return false;
+    const referrer = users[referrerId];
+    if (!referrer) return false;
+    if ((referrer.refsCount || 0) >= gameConfig.maxReferralRewards) return false;
+
+    referee.referredBy = referrerId;
+    referee.coins += gameConfig.refereeBonusCoins;
+    referee.totalEarned += gameConfig.refereeBonusCoins;
+
+    tickUser(referrer, now);
+    referrer.coins += gameConfig.referralBonusCoins;
+    referrer.totalEarned += gameConfig.referralBonusCoins;
+    referrer.refsCount = (referrer.refsCount || 0) + 1;
+
+    dirty = true;
+    return true;
+  }
+
   function tickUser(user, now = Date.now()) {
     const stats = getStats(user);
     const last = Number.isFinite(user.lastTickAt) ? user.lastTickAt : now;
@@ -344,18 +256,6 @@ function startServer(options = {}) {
     // Показываем окно «С возвращением», только если человек отсутствовал от минуты и больше.
     const offlineCoins = elapsedSec >= 60 ? whole : 0;
     return { offlineCoins, elapsedSec, stats };
-  }
-
-  function ensureTelegramUser(from) {
-    const id = 'tg_' + from.id;
-    let u = users[id];
-    if (!u) {
-      const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || (from.username ? '@' + from.username : 'Игрок ' + from.id);
-      u = createUserBase(id, name, true, Date.now());
-    } else if (from.first_name) {
-      u.name = sanitizeDisplayName([from.first_name, from.last_name].filter(Boolean).join(' '));
-    }
-    return u;
   }
 
   // refCode бывает видов: "ref_12345" (из бота), "tg_12345", "dev_abc..." (тестовая ссылка)
@@ -465,16 +365,12 @@ function startServer(options = {}) {
         gameEmoji: gameConfig.gameEmoji,
         currencyName: gameConfig.currencyName
       },
-      vip: vipInfoOf(user, now),
-      vipPlans: (gameConfig.vipPlans || []).map(p => ({
-        id: p.id, name: p.name, desc: p.desc, price: p.price, currency: p.currency || 'RUB', days: p.days, multiplier: p.multiplier
-      })),
-      allowDevAuth,
+      allowDevAuth: allowDevAuthFinal,
       offlineEarned: offlineCoins || 0
     };
   }
 
-  // Авторизация запроса: возвращает { user, created, error, status }
+// Авторизация запроса: возвращает { user, created, error, status }
   function authenticate(payload, now = Date.now()) {
     if (!payload || typeof payload !== 'object') {
       return { status: 400, error: 'Некорректный запрос' };
@@ -491,7 +387,7 @@ function startServer(options = {}) {
       return { user: u, created };
     }
 
-    if (allowDevAuth && typeof payload.devId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(payload.devId)) {
+    if (allowDevAuthFinal && typeof payload.devId === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(payload.devId)) {
       const id = 'dev_' + payload.devId;
       let u = users[id];
       const created = !u;
@@ -502,7 +398,7 @@ function startServer(options = {}) {
     return { status: 401, error: 'Нужно войти через бота Telegram (или включить тестовый режим локально).' };
   }
 
-  // Простая защита API от частого спама запросами с одного IP
+// Простая защита API от частого спама запросами с одного IP
   const ipBuckets = new Map();
   function rateLimitOk(ip) {
     const now = Date.now();
@@ -722,42 +618,6 @@ function startServer(options = {}) {
           });
         }
 
-        if (pathname === '/api/donate') {
-          const auth = authenticate(body);
-          if (auth.error) return sendJson(res, auth.status || 401, { ok: false, error: auth.error });
-          if (findPendingVipPaymentFor(auth.user.id)) {
-            return sendJson(res, 409, { ok: false, error: 'Уже есть ожидающий оплата платёж для этого аккаунта', state: buildPublicState(auth.user, now) });
-          }
-          if (vipInfoOf(auth.user, now).active) {
-            return sendJson(res, 400, { ok: false, error: 'У вас уже есть активный VIP', state: buildPublicState(auth.user, now) });
-          }
-          const planId = typeof body.planId === 'string' ? body.planId : null;
-          const plan = (gameConfig.vipPlans || []).find(p => p.id === planId);
-          if (!plan) {
-            return sendJson(res, 400, { ok: false, error: 'Неизвестный тариф VIP', state: buildPublicState(auth.user, now) });
-          }
-          if (!getYookassaCredentials()) {
-            return sendJson(res, 503, { ok: false, error: 'Платёжный провайдер YooKassa не настроен. Задайте переменные YOOKASSA_SHOP_ID и YOOKASSA_SECRET_KEY или добавьте yookassaShopId/yookassaSecretKey в deploy-secrets.json.', state: buildPublicState(auth.user, now) });
-          }
-          const returnUrl = getPublicUrl() || 'http://localhost:3000';
-          try {
-            const pay = await createVipPayment(plan, returnUrl, options.yookassaFetchImpl);
-            if (!pay || !pay.id || !pay.confirmation || !pay.confirmation.confirmation_url) {
-              throw new Error('Не удалось получить платёж');
-            }
-            pendingVipPayments.set(pay.id, { userId: auth.user.id, planId: plan.id, createdAt: Date.now() });
-            return sendJson(res, 200, {
-              ok: true,
-              status: 'awaiting_payment',
-              checkoutUrl: pay.confirmation.confirmation_url,
-              plan: { id: plan.id, name: plan.name, price: plan.price, currency: plan.currency || 'RUB', days: plan.days, multiplier: plan.multiplier },
-              vip: vipInfoOf(auth.user, now)
-            });
-          } catch (e) {
-            return sendJson(res, 502, { ok: false, error: 'Ошибка создания платежа в YooKassa: ' + e.message, state: buildPublicState(auth.user, now) });
-          }
-        }
-
         return sendJson(res, 404, { ok: false, error: 'Неизвестный адрес API' });
       } catch (err) {
         return sendJson(res, err.status || 500, { ok: false, error: err.status ? err.message : 'Ошибка сервера' });
@@ -794,7 +654,7 @@ function startServer(options = {}) {
     console.log('==============================================================');
     if (botController) {
       console.log('  Бот Telegram: токен найден.');
-      console.log('  Тестовый вход с компьютера (без Telegram): ' + (allowDevAuth ? 'ВКЛЮЧЁН' : 'выключен (безопасно)'));
+      console.log('  Тестовый вход с компьютера (без Telegram): ' + (allowDevAuthFinal ? 'ВКЛЮЧЁН' : 'выключен (безопасно)'));
     } else {
       console.log('  Бот Telegram пока не подключён (это нормально для игры в браузере).');
     }
@@ -832,58 +692,10 @@ function startServer(options = {}) {
     keepAwakeTimer.unref();
   }
 
-  // Автоматическое резервное копирование базы в приватный GitHub-репозиторий (если настроены переменные BACKUP_*).
-  let backupLoop = null;
-  let backupFlushFn = null;
-  function attachBackup(backupClient) {
-    if (!backupClient || !backupClient.enabled) return;
-    backupLoop = backupClient.startAutoBackup({
-      getJson: () => {
-        saveNow();
-        return JSON.stringify({ users, savedAt: lastSavedAt });
-      }
-    });
-    backupFlushFn = async () => {
-      saveNow();
-      await backupClient.uploadJson(JSON.stringify({ users, savedAt: lastSavedAt }), false);
-    };
-  }
-
-  async function close() {
-    if (close._inflight) return close._inflight;
-    close._inflight = (async () => {
-      if (botController) botController.stop();
-      clearInterval(saveTimer);
-      if (keepAwakeTimer) clearInterval(keepAwakeTimer);
-      if (backupLoop) backupLoop.stop();
-      saveNow();
-      if (backupFlushFn) {
-        try {
-          await Promise.race([
-            backupFlushFn(),
-            new Promise(r => setTimeout(r, 10000))
-          ]);
-        } catch (e) { console.warn('Ошибка финального бэкапа:', e.message); }
-      }
-      await new Promise(resolve => server.close(() => resolve()));
-      process.removeListener('SIGINT', onSignal);
-      process.removeListener('SIGTERM', onSignal);
-    })();
-    return close._inflight;
-  }
-
-  function onSignal() {
-    console.log('\nСохраняю базу и останавливаю сервер...');
-    close().finally(() => process.exit(0));
-  }
-  process.on('SIGINT', onSignal);
-  process.on('SIGTERM', onSignal);
-
   return {
     server,
-    close,
+    close: () => new Promise(resolve => server.close(() => resolve())),
     saveNow,
-    attachBackup,
     getBotController: () => botController,
     getPort: () => currentPort,
     _test: { verifyInitData, users: () => users, tickUser, applyReferral }
@@ -891,12 +703,7 @@ function startServer(options = {}) {
 }
 
 async function startStandalone() {
-  const backup = createBackupClient();
-  if (backup.enabled) {
-    await backup.restoreToFile(DB_FILE);
-  }
   const app = startServer();
-  if (backup.enabled) app.attachBackup(backup);
   return app;
 }
 
