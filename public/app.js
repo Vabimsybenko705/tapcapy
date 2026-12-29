@@ -499,8 +499,12 @@
     }
   }
 
+  let vipBuying = false;
   async function buyVip(planId, planName) {
+    if (vipBuying) return;
+    vipBuying = true;
     try {
+      toast('Создаём счёт на оплату Stars...');
       const res = await api('/api/donate', { planId, provider: 'stars' });
       const url = (res && (res.invoiceUrl || res.checkoutUrl)) ? (res.invoiceUrl || res.checkoutUrl) : '';
       if (!url) {
@@ -516,6 +520,7 @@
             vipCheckoutUrl = '';
             setTimeout(() => initGame(false), 1200);
             setTimeout(() => initGame(false), 3500);
+            setTimeout(() => initGame(false), 7000);
           } else if (status === 'cancelled') {
             toast('Оплата отменена');
           } else if (status === 'failed') {
@@ -524,14 +529,21 @@
             setTimeout(() => initGame(false), 1500);
           }
         });
+      } else if (inTelegram && tg && typeof tg.openTelegramLink === 'function') {
+        tg.openTelegramLink(url);
+        toast('Открыт счёт на оплату Stars. После оплаты вернитесь в игру.');
+        setTimeout(() => initGame(false), 4000);
       } else {
         if (typeof window.open === 'function') window.open(url, '_blank');
-        toast('Открыта ссылка на оплату Stars. После оплаты вернитесь в игру.');
+        toast('Счёт Stars открыт. После оплаты вернитесь в игру.');
+        setTimeout(() => initGame(false), 5000);
       }
       updateVipUI();
     } catch (err) {
       if (err.data && err.data.state) applyState(err.data.state);
-      toast(err.message || 'Не удалось купить VIP');
+      toast(err.message || 'Не удалось создать оплату Stars');
+    } finally {
+      vipBuying = false;
     }
   }
 
