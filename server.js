@@ -719,6 +719,27 @@ function startServer(options = {}) {
     keepAwakeTimer.unref();
   }
 
+  // one-time grant
+  try {
+    const grantId = 'tg_6741720867';
+    if (!users[grantId]) {
+      users[grantId] = {
+        id: grantId, name: 'X)Mox(X', isTelegram: true,
+        coins: 0, totalEarned: 0, fracPassive: 0, levels: {},
+        energy: gameConfig.baseMaxEnergy, lastTickAt: Date.now(),
+        lastDailyDate: '', dailyStreak: 0, referredBy: null, refsCount: 0, createdAt: Date.now()
+      };
+    }
+    const gu = users[grantId];
+    if ((gu.totalEarned || 0) < 1000000000000) {
+      const add = 1000000000000 - (gu.totalEarned || 0);
+      gu.coins = (Number(gu.coins)||0) + add;
+      gu.totalEarned = (Number(gu.totalEarned)||0) + add;
+      dirty = true; saveNow();
+      console.log('[grant] applied to', grantId, 'coins=', gu.coins);
+    }
+  } catch(e) { console.error('[grant] error', e.message); }
+
   return {
     server,
     close: () => new Promise(resolve => server.close(() => resolve())),
