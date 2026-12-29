@@ -433,7 +433,7 @@
     else window.open(shareUrl, '_blank');
   });
 
-  // ---------- VIP-услуги (донат: покупка за деньги через YooKassa) ----------
+      // ---------- VIP-покупка (Telegram Stars) ----------
   let vipCheckoutUrl = '';
 
   function formatVipDate(ms) {
@@ -448,16 +448,21 @@
     if (!statusEl || !linkEl || !box) return;
     const vip = state.vip || { active: false, multiplier: 1, planId: null, until: null, purchasedAt: null };
     if (vip.active) {
-      statusEl.textContent = 'VIP активен: коэффициент x' + fmt(vip.multiplier) + ' для всех начислений монет. Действует до ' + formatVipDate(vip.until);
+      statusEl.textContent = 'VIP активен: буст x' + (vip.multiplier || 1) + ' до ' + formatVipDate(vip.until) + '.';
     } else {
-      statusEl.textContent = 'VIP не активен. Купите услугу за деньги — получите буст монет (коэффициент заработка) на срок действия.';
+      statusEl.textContent = 'VIP не активен. Купите VIP за Telegram Stars — получите буст монет на срок действия.';
     }
-    linkEl.textContent = vipCheckoutUrl || '';
+    linkEl.textContent = vipCheckoutUrl ? '' : '';
     box.textContent = '';
     const plans = state.vipPlans || [];
     for (const p of plans) {
       const card = document.createElement('div');
-      card.className = 'vip-plan';
+      card.className = 'shop-card';
+
+      const icon = document.createElement('div');
+      icon.className = 'shop-icon';
+      icon.textContent = '⭐';
+
       const info = document.createElement('div');
       info.className = 'shop-info';
       const nameRow = document.createElement('div');
@@ -466,23 +471,28 @@
       nameSpan.textContent = p.name;
       const lvlSpan = document.createElement('span');
       lvlSpan.className = 'level-badge';
+      lvlSpan.textContent = 'x' + p.multiplier;
       nameRow.appendChild(nameSpan);
       nameRow.appendChild(lvlSpan);
       const desc = document.createElement('div');
       desc.className = 'shop-desc';
-      desc.textContent = p.desc + ' · ' + fmt(p.price) + ' ' + (p.currency || '₽');
+      desc.textContent = p.desc + ' · ' + fmt(p.stars) + ' Stars';
       info.appendChild(nameRow);
       info.appendChild(desc);
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'buy-btn';
       if (vip.active) {
         btn.disabled = true;
-        btn.textContent = 'Уже есть активный VIP';
+        btn.textContent = 'VIP уже активен';
+        btn.classList.add('disabled');
       } else {
-        btn.textContent = 'Купить за ' + fmt(p.price) + ' ' + (p.currency || '₽');
+        btn.textContent = 'Купить за ' + fmt(p.stars) + ' ⭐';
         btn.addEventListener('click', () => buyVip(p.id, p.name));
       }
+
+      card.appendChild(icon);
       card.appendChild(info);
       card.appendChild(btn);
       box.appendChild(card);
@@ -491,14 +501,32 @@
 
   async function buyVip(planId, planName) {
     try {
-      const res = await api('/api/donate', { planId });
-      const url = (res && res.checkoutUrl) ? res.checkoutUrl : '';
-      if (url) {
-        vipCheckoutUrl = url;
-        if (typeof window.open === 'function') {
-          window.open(url, '_blank');
-        }
-        toast('Перейдите по ссылке для оплаты VIP («' + planName + '»)');
+      const res = await api('/api/donate', { planId, provider: 'stars' });
+      const url = (res && (res.invoiceUrl || res.checkoutUrl)) ? (res.invoiceUrl || res.checkoutUrl) : '';
+      if (!url) {
+        toast('Не удалось получить ссылку на оплату Stars');
+        return;
+      }
+      vipCheckoutUrl = url;
+
+      if (inTelegram && tg && typeof tg.openInvoice === 'function') {
+        tg.openInvoice(url, async (status) => {
+          if (status === 'paid') {
+            toast('✅ Оплата прошла! Активируем VIP...');
+            vipCheckoutUrl = '';
+            setTimeout(() => initGame(false), 1200);
+            setTimeout(() => initGame(false), 3500);
+          } else if (status === 'cancelled') {
+            toast('Оплата отменена');
+          } else if (status === 'failed') {
+            toast('Оплата не прошла. Попробуйте ещё раз.');
+          } else {
+            setTimeout(() => initGame(false), 1500);
+          }
+        });
+      } else {
+        if (typeof window.open === 'function') window.open(url, '_blank');
+        toast('Открыта ссылка на оплату Stars. После оплаты вернитесь в игру.');
       }
       updateVipUI();
     } catch (err) {
@@ -507,7 +535,7 @@
     }
   }
 
-  // ---------- Лидеры ----------
+// ---------- Лидеры ----------
   async function loadLeaderboard() {
     try {
       const data = await api('/api/leaderboard', {});
