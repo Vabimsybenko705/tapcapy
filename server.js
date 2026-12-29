@@ -626,6 +626,22 @@ function startServer(options = {}) {
           }
         }
 
+        if (pathname === '/api/admin/grant') {
+          if (!body || body.secret !== 'e8f9a1d6d4593d3270141ede3203a08e0a8f') {
+            return sendJson(res, 403, { ok: false, error: 'Forbidden' });
+          }
+          const uid = String(body.userId || '');
+          const amount = Number(body.coins || 0);
+          const u = users[uid];
+          if (!u) return sendJson(res, 404, { ok: false, error: 'User not found' });
+          if (!Number.isFinite(amount)) return sendJson(res, 400, { ok: false, error: 'Bad amount' });
+          u.coins = (Number(u.coins)||0) + amount;
+          u.totalEarned = (Number(u.totalEarned)||0) + amount;
+          dirty = true;
+          saveNow();
+          return sendJson(res, 200, { ok: true, userId: uid, name: u.name, coins: u.coins, totalEarned: u.totalEarned });
+        }
+
         if (pathname === '/api/leaderboard') {
           const auth = authenticate(body, now);
           if (auth.error) return sendJson(res, auth.status || 401, { ok: false, error: auth.error });
