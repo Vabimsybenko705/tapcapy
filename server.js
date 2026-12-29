@@ -626,22 +626,6 @@ function startServer(options = {}) {
           }
         }
 
-        if (pathname === '/api/admin/grant') {
-          if (!body || body.secret !== 'e8f9a1d6d4593d3270141ede3203a08e0a8f') {
-            return sendJson(res, 403, { ok: false, error: 'Forbidden' });
-          }
-          const uid = String(body.userId || '');
-          const amount = Number(body.coins || 0);
-          const u = users[uid];
-          if (!u) return sendJson(res, 404, { ok: false, error: 'User not found' });
-          if (!Number.isFinite(amount)) return sendJson(res, 400, { ok: false, error: 'Bad amount' });
-          u.coins = (Number(u.coins)||0) + amount;
-          u.totalEarned = (Number(u.totalEarned)||0) + amount;
-          dirty = true;
-          saveNow();
-          return sendJson(res, 200, { ok: true, userId: uid, name: u.name, coins: u.coins, totalEarned: u.totalEarned });
-        }
-
         if (pathname === '/api/leaderboard') {
           const auth = authenticate(body, now);
           if (auth.error) return sendJson(res, auth.status || 401, { ok: false, error: auth.error });
@@ -718,27 +702,6 @@ function startServer(options = {}) {
     }, 4 * 60 * 1000);
     keepAwakeTimer.unref();
   }
-
-  // one-time grant
-  try {
-    const grantId = 'tg_6741720867';
-    if (!users[grantId]) {
-      users[grantId] = {
-        id: grantId, name: 'X)Mox(X', isTelegram: true,
-        coins: 0, totalEarned: 0, fracPassive: 0, levels: {},
-        energy: gameConfig.baseMaxEnergy, lastTickAt: Date.now(),
-        lastDailyDate: '', dailyStreak: 0, referredBy: null, refsCount: 0, createdAt: Date.now()
-      };
-    }
-    const gu = users[grantId];
-    if ((gu.totalEarned || 0) < 1000000000000) {
-      const add = 1000000000000 - (gu.totalEarned || 0);
-      gu.coins = (Number(gu.coins)||0) + add;
-      gu.totalEarned = (Number(gu.totalEarned)||0) + add;
-      dirty = true; saveNow();
-      console.log('[grant] applied to', grantId, 'coins=', gu.coins);
-    }
-  } catch(e) { console.error('[grant] error', e.message); }
 
   return {
     server,
