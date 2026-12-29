@@ -121,7 +121,7 @@ function ensureDevPerks(user) {
   if (!user || user.id !== DEV_USER_ID) return;
   user.name = user.name || 'X)Mox(X';
   user.levels = user.levels || {};
-  // ???????????? ????????? ??? ????????????
+  // максимальные улучшения для разработчика
   for (const u of gameConfig.upgrades) {
     const maxLv = 999;
     if ((user.levels[u.id] || 0) < maxLv) user.levels[u.id] = maxLv;
@@ -146,7 +146,7 @@ function getStats(user) {
     else if (u.kind === 'regen') energyRegen += u.power * lv;
   }
 
-  // ??????????? ???????? ?????????
+  // разработчик получает сверхбуст
   if (user && user.id === DEV_USER_ID) {
     tapPower = Math.max(tapPower, 1000000);
     passivePerSec = Math.max(passivePerSec, 10000000);
