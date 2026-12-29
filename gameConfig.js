@@ -43,5 +43,12 @@ module.exports = {
 
     { id: 'eng1', name: 'Соломенная лежанка', desc: '+500 к запасу энергии',          icon: '🛏️', kind: 'maxEnergy', power: 500,  baseCost: 200,     costMult: 1.5 },
     { id: 'eng2', name: 'Бассейн с травой',   desc: '+1 к восстановлению энергии/сек', icon: '🛁', kind: 'regen',     power: 1,    baseCost: 600,     costMult: 1.6 }
+  ],
+
+  // VIP-тарифы (покупка за деньги через YooKassa с оплатой по СПБ)
+  vipPlans: [
+    { id: 'vip1', name: 'VIP «Бета»', desc: 'Буст монет x1.5 на 30 дней', price: 300, currency: 'RUB', days: 30, multiplier: 1.5 },
+    { id: 'vip2', name: 'VIP «Стандарт»', desc: 'Буст монет x2 на 90 дней', price: 750, currency: 'RUB', days: 90, multiplier: 2 },
+    { id: 'vip3', name: 'VIP «Максимум»', desc: 'Буст монет x2.5 на 180 дней', price: 1400, currency: 'RUB', days: 180, multiplier: 2.5 }
   ]
 };
