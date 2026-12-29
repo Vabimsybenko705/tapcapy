@@ -131,6 +131,25 @@ function ensureDevPerks(user) {
   user.energy = Math.max(Number(user.energy) || 0, 999999);
 }
 
+function getDailyOffer(userId, now = Date.now()) {
+  const items = gameConfig.shopItems || [];
+  if (!items.length) return null;
+  const day = todayStr(now);
+  // simple deterministic pick
+  let hash = 0;
+  const seed = String(userId || '') + '|' + day;
+  for (let i=0;i<seed.length;i++) hash = ((hash*31) + seed.charCodeAt(i)) >>> 0;
+  const item = items[hash % items.length];
+  const discountPercent = 20; // daily -20%
+  const stars = Math.max(1, Math.round((item.stars || 1) * (100 - discountPercent) / 100));
+  return { day, discountPercent, itemId: item.id, stars, baseStars: item.stars, name: item.name, desc: item.desc };
+}
+
+function getActiveBoost(user, now = Date.now()) {
+  if (!user || !user.boost || typeof user.boost.until !== 'number' || now >= user.boost.until) return null;
+  return { multiplier: user.boost.multiplier || 1, until: user.boost.until, itemId: user.boost.itemId || null };
+}
+
 function getStats(user) {
   let tapPower = gameConfig.baseTapPower;
   let passivePerSec = 0;
@@ -155,17 +174,25 @@ function getStats(user) {
   }
 
   const vipMult = vipMultiplierOf(user);
-  tapPower = tapPower * vipMult;
-  passivePerSec = passivePerSec * vipMult;
+  const boost = getActiveBoost(user);
+  const boostMult = boost ? (boost.multiplier || 1) : 1;
+  const mult = vipMult * boostMult;
+  tapPower = tapPower * mult;
+  passivePerSec = passivePerSec * mult;
   return { tapPower, passivePerSec, maxEnergy, energyRegen };
 }
 
 function createStarsInvoiceLink(botToken, plan, userId) {
-  if (!botToken) throw new Error('Токен бота не настроен');
+  if (!botToken) throw new Error('Token not configured');
+  const isItem = !!plan.itemId || (plan.type && !plan.days);
+  const payload = isItem
+    ? { itemId: plan.itemId || plan.id, userId, ts: Date.now() }
+    : { planId: plan.id, userId, ts: Date.now() };
+  const descExtra = (plan.multiplier && plan.days) ? (' (x' + plan.multiplier + ')') : '';
   return callTelegramApi(botToken, 'createInvoiceLink', {
     title: plan.name,
-    description: plan.desc + ' (буст x' + plan.multiplier + ')',
-    payload: JSON.stringify({ planId: plan.id, userId, ts: Date.now() }),
+    description: String(plan.desc || plan.name) + descExtra,
+    payload: JSON.stringify(payload),
     provider_token: '',
     currency: 'XTR',
     prices: [{ label: plan.name, amount: Number(plan.stars) }]
@@ -213,6 +240,32 @@ function startServer(options = {}) {
     }
   }
   function saveSoon() { dirty = true; }
+
+  function applyShopItem(userId, itemId, starsPaid) {
+    const user = users[userId];
+    if (!user) return { ok:false, error:'User not found' };
+    const item = (gameConfig.shopItems || []).find(i => i.id === itemId);
+    if (!item) return { ok:false, error:'Item not found' };
+    const now = Date.now();
+    // daily offer pricing allowed
+    const offer = getDailyOffer(userId, now);
+    const expectedStars = (offer && offer.itemId === itemId) ? offer.stars : item.stars;
+    if (Number(starsPaid) < expectedStars) return { ok:false, error:'Not enough stars for item' };
+
+    if (item.type === 'consumable') {
+      if (item.rewardCoins) { user.coins = (Number(user.coins)||0) + Number(item.rewardCoins); user.totalEarned = (Number(user.totalEarned)||0) + Number(item.rewardCoins); }
+      if (item.rewardEnergy) { const st=getStats(user); user.energy = Math.min((st.maxEnergy||gameConfig.baseMaxEnergy) + 5000, (Number(user.energy)||0) + Number(item.rewardEnergy)); }
+      dirty = true;
+      return { ok:true, itemId:item.id, type:item.type };
+    }
+    if (item.type === 'boost') {
+      const base = (user.boost && typeof user.boost.until === 'number' && user.boost.until > now) ? user.boost.until : now;
+      user.boost = { itemId: item.id, multiplier: item.multiplier || 2, until: base + (Number(item.durationHours)||24)*3600*1000, purchasedAt: now };
+      dirty = true;
+      return { ok:true, itemId:item.id, type:item.type, boost:user.boost };
+    }
+    return { ok:false, error:'Unsupported item type' };
+  }
 
   function activateVipFor(userId, planId) {
     const user = users[userId];
@@ -339,7 +392,7 @@ function startServer(options = {}) {
     ? createBotController({
         token: botToken,
         gameConfig,
-        store: { ensureTelegramUser, applyReferral, saveSoon, activateVipFor, vipInfoOf, getUserById: (id) => users[id] || null },
+        store: { ensureTelegramUser, applyReferral, saveSoon, activateVipFor, applyShopItem, vipInfoOf, getUserById: (id) => users[id] || null, getDailyOffer },
         getPublicUrl,
         fsPath: { offsetFile },
         fs,
@@ -409,6 +462,10 @@ function startServer(options = {}) {
       },
       tokenomics: gameConfig.tokenomics || null,
       tasks: (gameConfig.tasks || []).map(t => ({ ...t, claimed: !!(user.tasksClaimed && user.tasksClaimed[t.id]) })),
+      partnerTasks: (gameConfig.partnerTasks || []).map(t => ({ ...t, claimed: !!(user.tasksClaimed && user.tasksClaimed[t.id]) })),
+      shopItems: (gameConfig.shopItems || []).map(i => ({ id:i.id, type:i.type, name:i.name, desc:i.desc, stars:i.stars, rewardCoins:i.rewardCoins||0, rewardEnergy:i.rewardEnergy||0, multiplier:i.multiplier||null, durationHours:i.durationHours||null })),
+      dailyOffer: getDailyOffer(user.id, now),
+      activeBoost: getActiveBoost(user, now),
       vip: vipInfoOf(user),
       vipPlans: gameConfig.vipPlans.map(p => ({ id: p.id, name: p.name, desc: p.desc, stars: p.stars, days: p.days, multiplier: p.multiplier })),
       allowDevAuth: allowDevAuthFinal,
@@ -621,38 +678,43 @@ function startServer(options = {}) {
         }
 
         if (pathname === '/api/donate') {
-          if (!body || !body.planId) {
-            return sendJson(res, 400, { ok: false, error: 'Укажите planId' });
-          }
-
-          const plan = gameConfig.vipPlans.find(p => p.id === body.planId);
-          if (!plan) {
-            return sendJson(res, 400, { ok: false, error: 'Тариф не найден' });
+          if (!body || (!body.planId && !body.itemId)) {
+            return sendJson(res, 400, { ok: false, error: 'Укажите planId или itemId' });
           }
 
           const auth = authenticate(body, now);
           if (auth.error) return sendJson(res, auth.status || 401, { ok: false, error: auth.error });
           const user = auth.user;
-          const existingVip = vipInfoOf(user);
-          if (existingVip.active) {
-            return sendJson(res, 409, { ok: false, error: 'VIP уже активен', state: buildPublicState(user, now) });
-          }
 
           if (!botToken) {
             return sendJson(res, 400, { ok: false, error: 'Бот не настроен (нет токена). Добавьте токен в ТОКЕН-БОТА.txt' });
           }
+
+          // Consumable/boost shop item
+          if (body.itemId) {
+            const item = (gameConfig.shopItems || []).find(i => i.id === body.itemId);
+            if (!item) return sendJson(res, 400, { ok: false, error: 'Товар не найден' });
+            const offer = getDailyOffer(user.id, now);
+            const stars = (offer && offer.itemId === item.id) ? offer.stars : item.stars;
+            try {
+              const invoiceUrl = await createStarsInvoiceLink(botToken, { ...item, stars, name: item.name, desc: item.desc + (offer && offer.itemId===item.id ? ' (ежедневная скидка)' : '') }, user.id);
+              return sendJson(res, 200, { ok: true, provider: 'stars', status: 'invoice_ready', invoiceUrl, itemId: item.id, planName: item.name, stars, type: item.type });
+            } catch (e) {
+              console.error('Ошибка создания Stars invoice:', e.message);
+              return sendJson(res, 500, { ok: false, error: 'Не удалось создать оплату Stars: ' + e.message });
+            }
+          }
+
+          // VIP plan
+          const plan = gameConfig.vipPlans.find(p => p.id === body.planId);
+          if (!plan) return sendJson(res, 400, { ok: false, error: 'Тариф не найден' });
+          const existingVip = vipInfoOf(user);
+          if (existingVip.active) {
+            return sendJson(res, 409, { ok: false, error: 'VIP уже активен', state: buildPublicState(user, now) });
+          }
           try {
             const invoiceUrl = await createStarsInvoiceLink(botToken, plan, user.id);
-            return sendJson(res, 200, {
-              ok: true,
-              provider: 'stars',
-              status: 'invoice_ready',
-              invoiceUrl,
-              planId: plan.id,
-              planName: plan.name,
-              stars: plan.stars,
-              multiplier: plan.multiplier
-            });
+            return sendJson(res, 200, { ok: true, provider: 'stars', status: 'invoice_ready', invoiceUrl, planId: plan.id, planName: plan.name, stars: plan.stars, multiplier: plan.multiplier });
           } catch (e) {
             console.error('Ошибка создания Stars invoice:', e.message);
             return sendJson(res, 500, { ok: false, error: 'Не удалось создать оплату Stars: ' + e.message });
@@ -678,7 +740,10 @@ function startServer(options = {}) {
           if (task.id === 'daily_3' && (auth.user.dailyStreak || 0) < 3) {
             return sendJson(res, 400, { ok: false, error: 'Нужна серия входов 3 дня', state: buildPublicState(auth.user, now) });
           }
-          auth.user.tasksClaimed[task.id] = Date.now();
+
+          if (task.id === 'partner_invite_3' && (auth.user.refsCount || 0) < 3) {
+            return sendJson(res, 400, { ok: false, error: '??????? ?????????? 3 ??????', state: buildPublicState(auth.user, now) });
+          }          auth.user.tasksClaimed[task.id] = Date.now();
           auth.user.coins = (Number(auth.user.coins)||0) + Number(task.reward||0);
           auth.user.totalEarned = (Number(auth.user.totalEarned)||0) + Number(task.reward||0);
           dirty = true;

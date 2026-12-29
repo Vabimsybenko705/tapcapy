@@ -71,42 +71,124 @@
       if (applyState) applyState(res);
       toast('Награда получена! +' + fmt(res.claimedTaskReward || 0) + ' $MISHKA');
       renderTasks();
+      renderPartnerTasks();
     } catch (err) {
       if (err.data && err.data.state && applyState) applyState(err.data.state);
       toast(err.message || 'Не удалось выполнить задание');
     }
   }
 
-  function renderTasks() {
-    const list = $('tasksList');
+  function renderTaskList(containerId, tasks) {
+    const list = $(containerId);
     const state = getState();
     if (!list || !state) return;
     list.textContent = '';
-    (state.tasks || []).forEach(t => {
+    (tasks || []).forEach(t => {
       const card = document.createElement('div'); card.className = 'shop-card';
-      const icon = document.createElement('div'); icon.className = 'shop-icon'; icon.textContent = t.claimed ? '✅' : '🎯';
+      const icon = document.createElement('div'); icon.className = 'shop-icon'; icon.textContent = t.claimed ? '✅' : (t.url ? '🤝' : '🎯');
       const info = document.createElement('div'); info.className = 'shop-info';
       const name = document.createElement('div'); name.className = 'shop-name'; name.textContent = t.title;
-      const desc = document.createElement('div'); desc.className = 'shop-desc'; desc.textContent = 'Награда: +' + fmt(t.reward || 0) + ' $MISHKA';
+      const desc = document.createElement('div'); desc.className = 'shop-desc'; desc.textContent = 'Награда: +' + fmt(t.reward || 0) + ' $MISHKA' + (t.note ? ' · ' + t.note : '');
       info.appendChild(name); info.appendChild(desc);
-      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy-btn';
-      if (t.claimed) {
-        btn.textContent = 'Получено';
-        btn.disabled = true;
-        btn.classList.add('disabled');
-      } else {
-        btn.textContent = 'Забрать';
-        btn.addEventListener('click', () => claimTask(t.id));
+      const actions = document.createElement('div'); actions.style.display='flex'; actions.style.gap='8px'; actions.style.flexDirection='column';
+      if (t.url && !t.claimed) {
+        const openBtn = document.createElement('button'); openBtn.type='button'; openBtn.className='secondary-btn'; openBtn.style.padding='8px 10px'; openBtn.style.fontSize='12px'; openBtn.textContent='Открыть';
+        openBtn.addEventListener('click', () => { window.open(t.url, '_blank'); });
+        actions.appendChild(openBtn);
       }
-      card.appendChild(icon); card.appendChild(info); card.appendChild(btn); list.appendChild(card);
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'buy-btn';
+      if (t.claimed) { btn.textContent = 'Получено'; btn.disabled = true; btn.classList.add('disabled'); }
+      else { btn.textContent = 'Забрать'; btn.addEventListener('click', () => claimTask(t.id)); }
+      actions.appendChild(btn);
+      card.appendChild(icon); card.appendChild(info); card.appendChild(actions); list.appendChild(card);
     });
-    const st = $('airdropStatus');
-    if (st) st.innerHTML = '<div class="stat-pill" style="background:#fff3e3;color:#b85a00;border:1px solid #ffd9b0;">' + ((state.config && state.config.listingStatus) || 'Скоро листинг') + '</div>';
+  }
+
+  function renderTasks() {
+    const state = getState();
+    renderTaskList('tasksList', (state && state.tasks) || []);
+  }
+  function renderPartnerTasks() {
+    const state = getState();
+    renderTaskList('partnerTasksList', (state && state.partnerTasks) || []);
+  }
+
+  async function buyShopItem(itemId) {
+    const api = getApi();
+    const toast = getToast();
+    const applyState = getApplyState();
+    if (!api) return;
+    try {
+      toast('Создаём счёт Stars...');
+      const res = await api('/api/donate', { itemId, provider: 'stars' });
+      const url = (res && (res.invoiceUrl || res.checkoutUrl)) ? (res.invoiceUrl || res.checkoutUrl) : '';
+      if (!url) { toast('Не удалось получить счёт Stars'); return; }
+      const tg = (window.Telegram && window.Telegram.WebApp) ? window.Telegram.WebApp : null;
+      const inTelegram = !!(tg && tg.initData);
+      if (inTelegram && tg && typeof tg.openInvoice === 'function') {
+        tg.openInvoice(url, (status) => {
+          if (status === 'paid') {
+            toast('✅ Оплата прошла! Начисляем покупку...');
+            setTimeout(() => window.location.reload(), 1200);
+          } else if (status === 'cancelled') toast('Оплата отменена');
+          else if (status === 'failed') toast('Оплата не прошла');
+        });
+      } else {
+        window.open(url, '_blank');
+        toast('Счёт открыт. После оплаты вернитесь в игру.');
+      }
+    } catch (err) {
+      if (err.data && err.data.state && applyState) applyState(err.data.state);
+      toast(err.message || 'Не удалось создать оплату');
+    }
+  }
+
+  function renderStarsShop() {
+    const state = getState();
+    if (!state) return;
+    const offerBox = $('dailyOfferBox');
+    const list = $('starsShopList');
+    const offer = state.dailyOffer;
+    if (offerBox) {
+      offerBox.innerHTML = '';
+      if (offer) {
+        const card = document.createElement('div');
+        card.className = 'shop-card';
+        card.style.border = '2px solid #ffb25a';
+        card.style.background = 'linear-gradient(180deg,#fff7ea,#ffefda)';
+        const icon = document.createElement('div'); icon.className='shop-icon'; icon.textContent='🔥';
+        const info = document.createElement('div'); info.className='shop-info';
+        const name = document.createElement('div'); name.className='shop-name'; name.textContent='Ежедневное предложение: ' + offer.name;
+        const desc = document.createElement('div'); desc.className='shop-desc'; desc.textContent = offer.desc + ' · Скидка -' + offer.discountPercent + '% (только сегодня)';
+        info.appendChild(name); info.appendChild(desc);
+        const btn = document.createElement('button'); btn.type='button'; btn.className='buy-btn'; btn.textContent = 'Купить за ' + fmt(offer.stars) + ' ⭐';
+        btn.addEventListener('click', () => buyShopItem(offer.itemId));
+        card.appendChild(icon); card.appendChild(info); card.appendChild(btn);
+        offerBox.appendChild(card);
+      }
+    }
+    if (list) {
+      list.textContent = '';
+      (state.shopItems || []).forEach(item => {
+        const card = document.createElement('div'); card.className='shop-card';
+        const icon = document.createElement('div'); icon.className='shop-icon'; icon.textContent = item.type==='boost' ? '🚀' : (item.id.includes('energy') ? '⚡' : '🎁');
+        const info = document.createElement('div'); info.className='shop-info';
+        const name = document.createElement('div'); name.className='shop-name'; name.textContent=item.name;
+        const desc = document.createElement('div'); desc.className='shop-desc'; desc.textContent=item.desc;
+        info.appendChild(name); info.appendChild(desc);
+        const btn = document.createElement('button'); btn.type='button'; btn.className='buy-btn'; btn.textContent='Купить за ' + fmt(item.stars) + ' ⭐';
+        btn.addEventListener('click', () => buyShopItem(item.id));
+        card.appendChild(icon); card.appendChild(info); card.appendChild(btn);
+        list.appendChild(card);
+      });
+    }
   }
 
   window.renderAirdrop = function () {
     renderTokenomics();
     renderTasks();
+    renderPartnerTasks();
     initTonConnect();
   };
+  window.renderStarsShop = renderStarsShop;
 })();

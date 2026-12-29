@@ -226,12 +226,34 @@ function createBotController(options) {
     if (!pay || pay.currency !== 'XTR') return;
 
     let planId = null;
+    let itemId = null;
     try {
       const payload = JSON.parse(pay.invoice_payload || '{}');
       if (payload.planId) planId = payload.planId;
+      if (payload.itemId) itemId = payload.itemId;
     } catch {}
 
     const stars = Number(pay.total_amount) || 0;
+    const userId = 'tg_' + (fromId || '');
+
+    // Shop item (consumable/boost)
+    if (itemId) {
+      const item = (cfg.shopItems || []).find(i => i.id === itemId);
+      if (item && store.applyShopItem) {
+        const res = store.applyShopItem(userId, itemId, stars);
+        if (res && res.ok) {
+          if (store.saveSoon) store.saveSoon();
+          await sendWithKeyboard(chatId,
+            `✅ Покупка получена! ${item.name}\nStars: ${stars}\nЭффект активирован.`,
+            buildMainKeyboard(fromId)
+          );
+          return;
+        }
+      }
+      await sendWithKeyboard(chatId, `⚠️ Оплата получена (${stars} Stars), но товар не удалось применить.`, buildMainKeyboard(fromId));
+      return;
+    }
+
     if (!planId) {
       if (stars >= 500) planId = 'vip3';
       else if (stars >= 200) planId = 'vip2';
@@ -239,7 +261,6 @@ function createBotController(options) {
     }
 
     const plan = (cfg.vipPlans || []).find(p => p.id === planId);
-    const userId = 'tg_' + (fromId || '');
     let activated = false;
     if (plan && store.activateVipFor) {
       activated = store.activateVipFor(userId, plan.id);

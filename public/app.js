@@ -127,7 +127,7 @@
     }
     if (tab === 'top') loadLeaderboard();
     if (tab === 'shop') updateShopUI();
-    if (tab === 'bonus') { updateBonusUI(); updateVipUI(); } if (tab === 'airdrop' && window.renderAirdrop) { window.renderAirdrop(); }
+    if (tab === 'bonus') { updateBonusUI(); updateVipUI(); if (window.renderStarsShop) window.renderStarsShop(); } if (tab === 'airdrop' && window.renderAirdrop) { window.renderAirdrop(); }
   }
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
