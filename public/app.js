@@ -114,7 +114,7 @@
     });
     if (tab === 'top') loadLeaderboard();
     if (tab === 'shop') updateShopUI();
-    if (tab === 'bonus') updateBonusUI();
+    if (tab === 'bonus') { updateBonusUI(); updateVipUI(); }
   }
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -433,6 +433,80 @@
     else window.open(shareUrl, '_blank');
   });
 
+  // ---------- VIP-услуги (донат: покупка за деньги через YooKassa) ----------
+  let vipCheckoutUrl = '';
+
+  function formatVipDate(ms) {
+    try { return new Date(ms).toLocaleString('ru-RU'); } catch { return String(ms); }
+  }
+
+  function updateVipUI() {
+    if (!state || !state.ok) return;
+    const statusEl = $('vipStatusText');
+    const linkEl = $('vipCheckoutLink');
+    const box = $('vipPlans');
+    if (!statusEl || !linkEl || !box) return;
+    const vip = state.vip || { active: false, multiplier: 1, planId: null, until: null, purchasedAt: null };
+    if (vip.active) {
+      statusEl.textContent = 'VIP активен: коэффициент x' + fmt(vip.multiplier) + ' для всех начислений монет. Действует до ' + formatVipDate(vip.until);
+    } else {
+      statusEl.textContent = 'VIP не активен. Купите услугу за деньги — получите буст монет (коэффициент заработка) на срок действия.';
+    }
+    linkEl.textContent = vipCheckoutUrl || '';
+    box.textContent = '';
+    const plans = state.vipPlans || [];
+    for (const p of plans) {
+      const card = document.createElement('div');
+      card.className = 'vip-plan';
+      const info = document.createElement('div');
+      info.className = 'shop-info';
+      const nameRow = document.createElement('div');
+      nameRow.className = 'shop-name';
+      const nameSpan = document.createElement('span');
+      nameSpan.textContent = p.name;
+      const lvlSpan = document.createElement('span');
+      lvlSpan.className = 'level-badge';
+      nameRow.appendChild(nameSpan);
+      nameRow.appendChild(lvlSpan);
+      const desc = document.createElement('div');
+      desc.className = 'shop-desc';
+      desc.textContent = p.desc + ' · ' + fmt(p.price) + ' ' + (p.currency || '₽');
+      info.appendChild(nameRow);
+      info.appendChild(desc);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'buy-btn';
+      if (vip.active) {
+        btn.disabled = true;
+        btn.textContent = 'Уже есть активный VIP';
+      } else {
+        btn.textContent = 'Купить за ' + fmt(p.price) + ' ' + (p.currency || '₽');
+        btn.addEventListener('click', () => buyVip(p.id, p.name));
+      }
+      card.appendChild(info);
+      card.appendChild(btn);
+      box.appendChild(card);
+    }
+  }
+
+  async function buyVip(planId, planName) {
+    try {
+      const res = await api('/api/donate', { planId });
+      const url = (res && res.checkoutUrl) ? res.checkoutUrl : '';
+      if (url) {
+        vipCheckoutUrl = url;
+        if (typeof window.open === 'function') {
+          window.open(url, '_blank');
+        }
+        toast('Перейдите по ссылке для оплаты VIP («' + planName + '»)');
+      }
+      updateVipUI();
+    } catch (err) {
+      if (err.data && err.data.state) applyState(err.data.state);
+      toast(err.message || 'Не удалось купить VIP');
+    }
+  }
+
   // ---------- Лидеры ----------
   async function loadLeaderboard() {
     try {
@@ -489,6 +563,7 @@
     updateHeaderStatic();
     updateShopUI();
     updateBonusUI();
+    updateVipUI();
   }
 
   let initInFlight = false;
@@ -508,6 +583,12 @@
 
       if (withModalCheck && res.offlineEarned > 0) {
         showModal('🌙', 'С возвращением!', `Пока вас не было, капибара заработала +${fmt(res.offlineEarned)} монет!`, 'Забрать 🍊');
+      }
+
+      // Поддержка ссылки вида /?tab=bonus (кнопки бота открывают нужную вкладку)
+      const tabParam = new URLSearchParams(window.location.search).get('tab');
+      if (tabParam && ['game', 'shop', 'bonus', 'top'].indexOf(tabParam) >= 0) {
+        switchTab(tabParam);
       }
     } catch (err) {
       showError(err.message + (inTelegram ? '' : ' (Убедитесь, что сервер запущен через server.js)'));

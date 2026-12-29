@@ -56,21 +56,26 @@ async function main() {
   console.log('   ЗАПУСК БОТА TELEGRAM — ТАПКАПИ');
   console.log('==============================================================\n');
 
-  const token = getBotToken();
-  if (!token) {
+  let cachedUrl = normalizeWebAppUrl(process.env.PUBLIC_URL || '') || readPublicUrlFile();
+
+  // Если бот уже живёт на Render (Render URL указан в PUBLIC-URL.txt или есть data/render-active.json),
+  // локальный запуск НЕ подключает бота к Telegram (иначе два бота перебивают друг друга ошибкой 409 Conflict).
+  let renderActive = /\.onrender\.com$/i.test(cachedUrl) || fs.existsSync(path.join(ROOT_DIR, 'data', 'render-active.json'));
+  if (process.env.FORCE_LOCAL_BOT === '1') renderActive = false;
+
+  const token = renderActive ? '' : getBotToken();
+  if (!renderActive && !token) {
     console.log('❌ Токен бота пока не найден. Проверьте файл «ТОКЕН-БОТА.txt». ');
     process.exit(1);
   }
 
   acquireLock();
-
-  let cachedUrl = normalizeWebAppUrl(process.env.PUBLIC_URL || '') || readPublicUrlFile();
   process.env.PUBLIC_URL = cachedUrl;
 
   const app = startServer({
     port: Number(process.env.PORT || 3000),
-    botToken: token,
-    autoStartBot: true,
+    botToken: token || null,
+    autoStartBot: !renderActive,
     allowDevAuth: true, // локальный компьютер: можно и в браузере играть, вход из Telegram всё равно строго по подписи
     getPublicUrl: () => cachedUrl
   });
@@ -98,6 +103,20 @@ async function main() {
       }
     }
   }, 15000).unref();
+
+  if (renderActive) {
+    setTimeout(() => {
+      console.log('==============================================================');
+      console.log('  БОТ УЖЕ РАБОТАЕТ НА СЕРВЕРЕ RENDER (24/7)!');
+      console.log(`  Ссылка на бота: https://t.me/tapcapy_game_bot`);
+      console.log(`  Онлайн-игра:    ${cachedUrl}`);
+      console.log('  Это окно открыло только локальную игру для браузера:');
+      console.log(`  http://localhost:${app.getPort()}`);
+      console.log('  Опрос Telegram с этого ПК НЕ запускался — конфликта с Render не будет.');
+      console.log('==============================================================');
+    }, 1500);
+    return;
+  }
 
   setTimeout(() => {
     const bot = app.getBotController();

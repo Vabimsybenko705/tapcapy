@@ -40,6 +40,21 @@ function decryptJson(envelopeText, env = process.env) {
   return dec.toString('utf8');
 }
 
+// Хеш считается по содержимому базы без служебного поля savedAt,
+// чтобы одни и те же пользователи не порождали новый коммит каждый раз.
+function hashContent(jsonText) {
+  let content = jsonText;
+  try {
+    const parsed = JSON.parse(jsonText);
+    if (parsed && typeof parsed === 'object' && parsed.users) {
+      const copy = Object.assign({}, parsed);
+      delete copy.savedAt;
+      content = JSON.stringify(copy);
+    }
+  } catch {}
+  return crypto.createHash('sha256').update(content).digest('hex');
+}
+
 function createBackupClient(options = {}) {
   const env = options.env || process.env;
   const token = String(options.token || env.BACKUP_GITHUB_TOKEN || '').trim();
@@ -132,7 +147,7 @@ function createBackupClient(options = {}) {
   async function uploadJson(jsonText, force = false) {
     if (!enabled) return { ok: false, skipped: true };
     if (uploading) return { ok: false, busy: true };
-    const hash = crypto.createHash('sha256').update(jsonText).digest('hex');
+    const hash = hashContent(jsonText);
     if (!force && hash === lastUploadedHash) return { ok: true, unchanged: true };
 
     uploading = true;
@@ -203,7 +218,7 @@ function createBackupClient(options = {}) {
       fs.writeFileSync(tmp, JSON.stringify(parsed), 'utf8');
       fs.renameSync(tmp, dbFile);
       await fetchSha().catch(() => {});
-      lastUploadedHash = crypto.createHash('sha256').update(plain).digest('hex');
+      lastUploadedHash = hashContent(plain);
       console.log(`  [Бэкап] База игроков восстановлена из GitHub (${Object.keys(parsed.users).length} игроков).`);
       return true;
     } catch (e) {

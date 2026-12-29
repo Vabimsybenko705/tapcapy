@@ -156,7 +156,8 @@ function createBotController(options) {
       api('setMyCommands', {
         commands: [
           { command: 'start', description: 'Играть и открыть меню' },
-          { command: 'referral', description: 'Пригласить друзей за бонус' }
+          { command: 'referral', description: 'Пригласить друзей за бонус' },
+          { command: 'donate', description: 'Купить VIP за деньги' }
         ]
       })
     ];
@@ -195,6 +196,7 @@ function createBotController(options) {
     const publicUrl = validPublicUrl();
     if (publicUrl) {
       rows.push([{ text: `🎮 Играть в ${cfg.gameName}`, web_app: { url: publicUrl } }]);
+      rows.push([{ text: `🛍 VIP-услуги`, web_app: { url: publicUrl + '/?tab=bonus' } }]);
     }
     if (refLink) {
       rows.push([{
@@ -233,6 +235,7 @@ function createBotController(options) {
         '• Покупать улучшения — доход идёт каждую секунду, даже пока ты офлайн',
         `• Забирать ежедневный бонус (до ${cfg.dailyRewards[cfg.dailyRewards.length - 1]} монет)`,
         `• Приглашать друзей: тебе +${cfg.referralBonusCoins} и другу +${cfg.refereeBonusCoins}`,
+        '• Поддержать капибара: купи VIP — буст монет (коэффициент заработка) за 300/750/1400 ₽',
         ''
       ];
       if (refLink) lines.push(`Твоя ссылка для друзей:\n${refLink}`);
@@ -256,6 +259,17 @@ function createBotController(options) {
         `Приглашено друзей: ${user.refsCount || 0}\nНаграда за друга: +${cfg.referralBonusCoins} монет.\n\nТвоя ссылка:\n${refLink}\n\nНажми кнопку ниже, чтобы отправить её в чат друзьям:`,
         lastRow ? { inline_keyboard: lastRow } : undefined
       );
+    }
+
+    if (cmd === '/donate') {
+      const publicUrl = validPublicUrl();
+      if (!publicUrl) return;
+      await sendWithKeyboard(
+        chatId,
+        'Купите VIP в игре — откроется вкладка «Бонусы» с кнопкой покупки.',
+        [{ text: '💎 VIP-услуги', web_app: { url: publicUrl + '/?tab=bonus' } }]
+      );
+      return;
     }
   }
 
