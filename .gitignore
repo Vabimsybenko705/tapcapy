@@ -1,0 +1,12 @@
+node_modules/
+data/
+ТОКЕН-БОТА.txt
+bot-token.txt
+PUBLIC-URL.txt
+.env
+.env.*
+*.log
+*.tmp
+*.broken-*
+.github-token*
+render-api-key*

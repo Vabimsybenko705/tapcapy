@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ТапКапи 🍊 — игра про капибару</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍊</text></svg>" />
+</head>
+<body>
+  <div id="errorBanner" class="error-banner hidden">
+    <span id="errorText">Проблема со связью</span>
+    <button id="retryBtn" type="button">Повторить</button>
+  </div>
+
+  <div class="phone-wrap">
+    <header class="top-card">
+      <div class="top-row">
+        <div class="brand"><span id="brandEmoji">🍊</span> <span id="brandName">ТапКапи</span></div>
+        <div id="modeBadge" class="mode-badge">Тест</div>
+      </div>
+      <div id="helloText" class="hello">Загрузка...</div>
+      <div class="balance-row">
+        <span class="coin-dot">🍊</span>
+        <span id="coinsValue" class="coins-value">0</span>
+      </div>
+      <div class="stats-row">
+        <span class="stat-pill" id="ppsValue">+0 / сек</span>
+        <span class="stat-pill" id="tapValue">+1 за тап</span>
+        <span class="stat-pill" id="rankPill">Топ: —</span>
+      </div>
+    </header>
+
+    <main class="content">
+      <!-- ИГРА -->
+      <section id="view-game" class="view">
+        <div class="stage" id="tapStage">
+          <div class="orbit-text" id="orbitText">Тапай по капибаре!</div>
+          <button id="mascotBtn" class="mascot-btn" type="button" aria-label="Тапнуть по капибаре">
+            <svg viewBox="0 0 240 240" width="100%" height="100%" aria-hidden="true">
+              <ellipse cx="120" cy="205" rx="78" ry="14" fill="rgba(80,45,10,0.14)" />
+              <!-- Тело -->
+              <ellipse cx="120" cy="155" rx="82" ry="52" fill="#a87449" />
+              <ellipse cx="120" cy="163" rx="62" ry="36" fill="#c49163" />
+              <!-- Ушки -->
+              <ellipse cx="72" cy="72" rx="16" ry="19" fill="#8d5c37" transform="rotate(-18 72 72)" />
+              <ellipse cx="168" cy="72" rx="16" ry="19" fill="#8d5c37" transform="rotate(18 168 72)" />
+              <ellipse cx="72" cy="74" rx="9" ry="11" fill="#6e4527" transform="rotate(-18 72 74)" />
+              <ellipse cx="168" cy="74" rx="9" ry="11" fill="#6e4527" transform="rotate(18 168 74)" />
+              <!-- Голова -->
+              <rect x="58" y="62" width="124" height="106" rx="52" fill="#b98354" />
+              <!-- Мордочка -->
+              <rect x="88" y="108" width="64" height="50" rx="26" fill="#d9ab80" />
+              <ellipse cx="120" cy="124" rx="13" ry="9" fill="#5c3a22" />
+              <path d="M111 137 Q120 143 129 137" stroke="#5c3a22" stroke-width="4" fill="none" stroke-linecap="round" />
+              <!-- Глаза -->
+              <circle id="eyeL" cx="90" cy="102" r="7.5" fill="#332014" />
+              <circle id="eyeR" cx="150" cy="102" r="7.5" fill="#332014" />
+              <circle cx="92.5" cy="99.5" r="2.4" fill="#ffffff" />
+              <circle cx="152.5" cy="99.5" r="2.4" fill="#ffffff" />
+              <!-- Щёчки -->
+              <ellipse cx="77" cy="119" rx="10" ry="6" fill="#e8917d" opacity="0.55" />
+              <ellipse cx="163" cy="119" rx="10" ry="6" fill="#e8917d" opacity="0.55" />
+              <!-- Лапки -->
+              <ellipse cx="78" cy="194" rx="20" ry="12" fill="#8d5c37" />
+              <ellipse cx="162" cy="194" rx="20" ry="12" fill="#8d5c37" />
+              <!-- Апельсин на голове -->
+              <circle cx="120" cy="52" r="22" fill="#ff9524" />
+              <path d="M120 30 Q128 14 142 20 Q135 33 120 32Z" fill="#39a852" />
+              <circle cx="113" cy="45" r="5" fill="#ffbe6b" opacity="0.8" />
+            </svg>
+          </button>
+          <div id="floats" class="floats" aria-hidden="true"></div>
+        </div>
+
+        <div class="energy-card">
+          <div class="energy-head">
+            <span id="energyText">⚡ 1000 / 1000</span>
+            <span id="regenText" class="muted">+3/с</span>
+          </div>
+          <div class="energy-track">
+            <div id="energyFill" class="energy-fill"></div>
+          </div>
+          <div class="tip-line">Пока ты офлайн, капибара тоже копит монеты (до 3 часов)</div>
+        </div>
+      </section>
+
+      <!-- МАГАЗИН -->
+      <section id="view-shop" class="view hidden">
+        <div class="section-title-row">
+          <h2>Магазин улучшений</h2>
+        </div>
+        <div class="filters">
+          <button class="filter-btn active" data-filter="all" type="button">Все</button>
+          <button class="filter-btn" data-filter="tap" type="button">Сила тапа</button>
+          <button class="filter-btn" data-filter="pps" type="button">Доход/сек</button>
+          <button class="filter-btn" data-filter="energy" type="button">Энергия</button>
+        </div>
+        <div id="shopList" class="shop-list"></div>
+      </section>
+
+      <!-- БОНУСЫ -->
+      <section id="view-bonus" class="view hidden">
+        <div class="card">
+          <div class="card-title">🎁 Ежедневная награда</div>
+          <div class="muted small">Заходи каждый день — награда растёт!</div>
+          <div id="dailyGrid" class="daily-grid"></div>
+          <button id="dailyBtn" class="primary-btn" type="button">Забрать награду</button>
+          <div id="dailyHint" class="muted small center"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🍊 Друзья = монеты</div>
+          <p id="refText" class="small">Приглашай друзей и получай бонусы.</p>
+          <input id="refLink" class="ref-input" type="text" readonly value="" />
+          <div class="row-btns">
+            <button id="copyRefBtn" class="secondary-btn" type="button">📋 Копировать</button>
+            <button id="shareRefBtn" class="primary-btn" type="button">📣 Поделиться</button>
+          </div>
+          <div id="refsCount" class="muted small center">Приглашено друзей: 0</div>
+        </div>
+      </section>
+
+      <!-- ТОП -->
+      <section id="view-top" class="view hidden">
+        <div class="section-title-row">
+          <h2>🏆 Таблица лидеров</h2>
+          <button id="refreshTopBtn" class="mini-btn" type="button">Обновить</button>
+        </div>
+        <div id="topYou" class="you-rank card small">Загрузка...</div>
+        <div id="topList" class="top-list"></div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-tab="game" type="button"><span>🍊</span><small>Игра</small></button>
+      <button class="nav-btn" data-tab="shop" type="button"><span>🛒</span><small>Магазин</small></button>
+      <button class="nav-btn" data-tab="bonus" type="button"><span>🎁</span><small>Бонусы</small></button>
+      <button class="nav-btn" data-tab="top" type="button"><span>🏆</span><small>Топ</small></button>
+    </nav>
+  </div>
+
+  <!-- Всплывающее окно -->
+  <div id="modalOverlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-icon" id="modalIcon">🍊</div>
+      <h3 id="modalTitle">С возвращением!</h3>
+      <p id="modalText"></p>
+      <button id="modalBtn" class="primary-btn" type="button">Отлично!</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
