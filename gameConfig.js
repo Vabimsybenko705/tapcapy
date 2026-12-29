@@ -1,7 +1,7 @@
-// Настройки игры «ТапКапи» — можно менять название, цены и бонусы под себя.
+// Настройки игры «ТапМишка» — можно менять название, цены и бонусы под себя.
 module.exports = {
-  gameName: 'ТапКапи',
-  gameEmoji: '🍊',
+  gameName: 'ТапМишка',
+  gameEmoji: '??',
   currencyName: 'монет',
 
   // Начальные характеристики
@@ -29,15 +29,15 @@ module.exports = {
   upgrades: [
     { id: 'tap1', name: 'Ловкие лапки',      desc: '+1 к силе тапа за уровень',      icon: '👆', kind: 'tap',       power: 1,   baseCost: 20,      costMult: 1.35 },
     { id: 'tap2', name: 'Крепкая ложка',     desc: '+2 к силе тапа за уровень',      icon: '🥄', kind: 'tap',       power: 2,   baseCost: 120,     costMult: 1.4 },
-    { id: 'tap3', name: 'Сила капибары',     desc: '+8 к силе тапа за уровень',      icon: '💪', kind: 'tap',       power: 8,   baseCost: 1200,    costMult: 1.45 },
+    { id: 'tap3', name: 'Сила мишки',     desc: '+8 к силе тапа за уровень',      icon: '💪', kind: 'tap',       power: 8,   baseCost: 1200,    costMult: 1.45 },
     { id: 'tap4', name: 'Золотая лапа',      desc: '+25 к силе тапа за уровень',     icon: '✨', kind: 'tap',       power: 25,  baseCost: 15000,   costMult: 1.5 },
 
     { id: 'pps1', name: 'Кружка чая',        desc: '+1 монета/сек за уровень',       icon: '☕', kind: 'pps',       power: 1,    baseCost: 30,      costMult: 1.35 },
     { id: 'pps2', name: 'Лимонная бочка',    desc: '+3 монеты/сек за уровень',       icon: '🍋', kind: 'pps',       power: 3,    baseCost: 180,     costMult: 1.38 },
-    { id: 'pps3', name: 'Кофейня капибар',   desc: '+12 монет/сек за уровень',       icon: '☕', kind: 'pps',       power: 12,   baseCost: 1200,    costMult: 1.4 },
+    { id: 'pps3', name: 'Кофейня мишек',   desc: '+12 монет/сек за уровень',       icon: '☕', kind: 'pps',       power: 12,   baseCost: 1200,    costMult: 1.4 },
     { id: 'pps4', name: 'Рынок апельсинов',  desc: '+60 монет/сек за уровень',       icon: '🏪', kind: 'pps',       power: 60,   baseCost: 9000,    costMult: 1.42 },
     { id: 'pps5', name: 'Мини-банк в пруду',  desc: '+300 монет/сек за уровень',      icon: '🏦', kind: 'pps',       power: 300,  baseCost: 70000,   costMult: 1.45 },
-    { id: 'pps6', name: 'Город капибар',      desc: '+1500 монет/сек за уровень',     icon: '🌆', kind: 'pps',       power: 1500, baseCost: 600000,  costMult: 1.48 },
+    { id: 'pps6', name: 'Город мишек',      desc: '+1500 монет/сек за уровень',     icon: '🌆', kind: 'pps',       power: 1500, baseCost: 600000,  costMult: 1.48 },
 
     { id: 'eng1', name: 'Большая кружка',     desc: '+500 к лимиту энергии',          icon: '🔋', kind: 'maxEnergy', power: 500,  baseCost: 100,     costMult: 1.35 },
     { id: 'eng2', name: 'Отдых в тишине',     desc: '+1 к восстановлению энергии/сек', icon: '🌿', kind: 'regen',     power: 1,    baseCost: 250,     costMult: 1.45 }

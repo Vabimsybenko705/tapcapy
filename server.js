@@ -1,4 +1,4 @@
-// Сервер игры «ТапКапи»: отдаёт игру в браузер/Telegram, хранит балансы в базе (data/db.json),
+// Сервер игры «ТапМишка»: отдаёт игру в браузер/Telegram, хранит балансы в базе (data/db.json),
 // защищает от накрутки и проверяет подлинность игрока Telegram по цифровой подписи initData.
 'use strict';
 
@@ -431,7 +431,7 @@ function startServer(options = {}) {
       const id = 'dev_' + payload.devId;
       let u = users[id];
       const created = !u;
-      if (!u) u = createUserBase(id, 'Капибара ' + payload.devId.slice(0, 4).toUpperCase(), false, now);
+      if (!u) u = createUserBase(id, 'Мишка ' + payload.devId.slice(0, 4).toUpperCase(), false, now);
       return { user: u, created };
     }
 

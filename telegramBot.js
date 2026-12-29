@@ -153,10 +153,10 @@ function createBotController(options) {
     const tasks = [
       api('setMyName', { name: cfg.gameName }),
       api('setMyShortDescription', {
-        short_description: `${cfg.gameEmoji} Тапай по капибаре, строй кофейни и зови друзей за бонусы! Игра прямо в Telegram.`.slice(0, 120)
+        short_description: `${cfg.gameEmoji} Тапай по мишке, строй кофейни и зови друзей за бонусы! Игра прямо в Telegram.`.slice(0, 120)
       }),
       api('setMyDescription', {
-        description: `${cfg.gameName} — уютная игра-кликер про капибару. Тапай и зарабатывай монеты, покупай улучшения, получай монеты каждую секунду (даже пока ты офлайн!), забирай ежедневные награды и приглашай друзей за бонусы.`.slice(0, 512)
+        description: `${cfg.gameName} — уютная игра-кликер про мишку. Тапай и зарабатывай монеты, покупай улучшения, получай монеты каждую секунду (даже пока ты офлайн!), забирай ежедневные награды и приглашай друзей за бонусы.`.slice(0, 512)
       }),
       api('setMyCommands', {
         commands: [
@@ -339,10 +339,10 @@ function createBotController(options) {
       const refLink = buildRefLink(from.id);
       const lines = [
         `Привет, ${from.first_name || 'друг'}! ${cfg.gameEmoji}`,
-        `Это ${cfg.gameName} — капибара, которая любит зарабатывать монеты.`,
+        `Это ${cfg.gameName} — мишка, которая любит зарабатывать монеты.`,
         '',
         'Что можно делать:',
-        '• Тапать по капибаре и получать монеты',
+        '• Тапать по мишке и получать монеты',
         '• Покупать улучшения — доход идёт каждую секунду, даже пока ты офлайн',
         `• Забрать ежедневный бонус (до ${cfg.dailyRewards[cfg.dailyRewards.length - 1]} монет)`,
         `• Приглашать друзей: тебе +${cfg.referralBonusCoins} и другу +${cfg.refereeBonusCoins}`,

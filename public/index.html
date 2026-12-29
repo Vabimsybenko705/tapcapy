@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>ТапКапи 🍊 — игра про капибару</title>
+  <title>ТапМишка 🐻 — игра про медведя</title>
   <link rel="stylesheet" href="/style.css" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍊</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐻</text></svg>" />
 </head>
 <body>
   <div id="errorBanner" class="error-banner hidden">
@@ -16,12 +16,12 @@
   <div class="phone-wrap">
     <header class="top-card">
       <div class="top-row">
-        <div class="brand"><span id="brandEmoji">🍊</span> <span id="brandName">ТапКапи</span></div>
+        <div class="brand"><span id="brandEmoji">🐻</span> <span id="brandName">ТапМишка</span></div>
         <div id="modeBadge" class="mode-badge">Тест</div>
       </div>
       <div id="helloText" class="hello">Загрузка...</div>
       <div class="balance-row">
-        <span class="coin-dot">🍊</span>
+        <span class="coin-dot">🐻</span>
         <span id="coinsValue" class="coins-value">0</span>
       </div>
       <div class="stats-row">
@@ -35,39 +35,57 @@
       <!-- ИГРА -->
       <section id="view-game" class="view">
         <div class="stage" id="tapStage">
-          <div class="orbit-text" id="orbitText">Тапай капибару и собирай монеты! ✨</div>
-          <button id="mascotBtn" class="mascot-btn" type="button" aria-label="Тапнуть по капибаре">
+          <div class="orbit-text" id="orbitText">Тапай мишку и собирай монеты! ✨</div>
+          <button id="mascotBtn" class="mascot-btn" type="button" aria-label="Нажимать на мишку">
             <svg viewBox="0 0 240 240" width="100%" height="100%" aria-hidden="true">
-              <ellipse cx="120" cy="205" rx="78" ry="14" fill="rgba(80,45,10,0.14)" />
-              <!-- Тело -->
-              <ellipse cx="120" cy="155" rx="82" ry="52" fill="#a87449" />
-              <ellipse cx="120" cy="163" rx="62" ry="36" fill="#c49163" />
-              <!-- Ушки -->
-              <ellipse cx="72" cy="72" rx="16" ry="19" fill="#8d5c37" transform="rotate(-18 72 72)" />
-              <ellipse cx="168" cy="72" rx="16" ry="19" fill="#8d5c37" transform="rotate(18 168 72)" />
-              <ellipse cx="72" cy="74" rx="9" ry="11" fill="#6e4527" transform="rotate(-18 72 74)" />
-              <ellipse cx="168" cy="74" rx="9" ry="11" fill="#6e4527" transform="rotate(18 168 74)" />
-              <!-- Голова -->
-              <rect x="58" y="62" width="124" height="106" rx="52" fill="#b98354" />
-              <!-- Мордочка -->
-              <rect x="88" y="108" width="64" height="50" rx="26" fill="#d9ab80" />
-              <ellipse cx="120" cy="124" rx="13" ry="9" fill="#5c3a22" />
-              <path d="M111 137 Q120 143 129 137" stroke="#5c3a22" stroke-width="4" fill="none" stroke-linecap="round" />
-              <!-- Глаза -->
-              <circle id="eyeL" cx="90" cy="102" r="7.5" fill="#332014" />
-              <circle id="eyeR" cx="150" cy="102" r="7.5" fill="#332014" />
-              <circle cx="92.5" cy="99.5" r="2.4" fill="#ffffff" />
-              <circle cx="152.5" cy="99.5" r="2.4" fill="#ffffff" />
-              <!-- Щёчки -->
-              <ellipse cx="77" cy="119" rx="10" ry="6" fill="#e8917d" opacity="0.55" />
-              <ellipse cx="163" cy="119" rx="10" ry="6" fill="#e8917d" opacity="0.55" />
-              <!-- Лапки -->
-              <ellipse cx="78" cy="194" rx="20" ry="12" fill="#8d5c37" />
-              <ellipse cx="162" cy="194" rx="20" ry="12" fill="#8d5c37" />
-              <!-- Апельсин на голове -->
-              <circle cx="120" cy="52" r="22" fill="#ff9524" />
-              <path d="M120 30 Q128 14 142 20 Q135 33 120 32Z" fill="#39a852" />
-              <circle cx="113" cy="45" r="5" fill="#ffbe6b" opacity="0.8" />
+              <defs>
+                <radialGradient id="bearFur" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#c98a5a"/>
+                  <stop offset="100%" stop-color="#8a5a3a"/>
+                </radialGradient>
+                <radialGradient id="bearBelly" cx="35%" cy="30%" r="70%">
+                  <stop offset="0%" stop-color="#f2d6b3"/>
+                  <stop offset="100%" stop-color="#d9b48a"/>
+                </radialGradient>
+              </defs>
+              <ellipse cx="120" cy="208" rx="78" ry="14" fill="rgba(70,40,20,0.14)" />
+              <!-- ears -->
+              <circle cx="72" cy="72" r="24" fill="#8a5a3a"/>
+              <circle cx="168" cy="72" r="24" fill="#8a5a3a"/>
+              <circle cx="72" cy="74" r="14" fill="#d9b48a"/>
+              <circle cx="168" cy="74" r="14" fill="#d9b48a"/>
+              <!-- body -->
+              <ellipse cx="120" cy="158" rx="78" ry="50" fill="url(#bearFur)"/>
+              <ellipse cx="120" cy="166" rx="54" ry="34" fill="url(#bearBelly)"/>
+              <!-- head -->
+              <circle cx="120" cy="112" r="58" fill="url(#bearFur)"/>
+              <!-- muzzle -->
+              <ellipse cx="120" cy="128" rx="34" ry="26" fill="url(#bearBelly)"/>
+              <!-- nose -->
+              <ellipse cx="120" cy="120" rx="12" ry="9" fill="#4a2f22"/>
+              <path d="M108 136 Q120 146 132 136" stroke="#4a2f22" stroke-width="4" fill="none" stroke-linecap="round"/>
+              <line x1="120" y1="129" x2="120" y2="136" stroke="#4a2f22" stroke-width="3" stroke-linecap="round"/>
+              <!-- eyes -->
+              <circle cx="96" cy="104" r="7" fill="#2f1f18"/>
+              <circle cx="144" cy="104" r="7" fill="#2f1f18"/>
+              <circle cx="98.5" cy="101.5" r="2.4" fill="#ffffff"/>
+              <circle cx="146.5" cy="101.5" r="2.4" fill="#ffffff"/>
+              <!-- cheeks -->
+              <ellipse cx="82" cy="122" rx="9" ry="6" fill="#f0a3a3" opacity="0.45"/>
+              <ellipse cx="158" cy="122" rx="9" ry="6" fill="#f0a3a3" opacity="0.45"/>
+              <!-- paws -->
+              <ellipse cx="78" cy="194" rx="20" ry="12" fill="#7a4f33"/>
+              <ellipse cx="162" cy="194" rx="20" ry="12" fill="#7a4f33"/>
+              <circle cx="72" cy="190" r="4" fill="#d9b48a" opacity="0.7"/>
+              <circle cx="78" cy="187" r="4" fill="#d9b48a" opacity="0.7"/>
+              <circle cx="84" cy="190" r="4" fill="#d9b48a" opacity="0.7"/>
+              <circle cx="156" cy="190" r="4" fill="#d9b48a" opacity="0.7"/>
+              <circle cx="162" cy="187" r="4" fill="#d9b48a" opacity="0.7"/>
+              <circle cx="168" cy="190" r="4" fill="#d9b48a" opacity="0.7"/>
+              <!-- little honey pot / accent -->
+              <ellipse cx="168" cy="168" rx="16" ry="13" fill="#ffbf47" stroke="#e09a1f" stroke-width="2"/>
+              <ellipse cx="168" cy="158" rx="14" ry="5" fill="#ffd97a"/>
+              <path d="M160 150 Q168 144 176 150" stroke="#e09a1f" stroke-width="2" fill="none"/>
             </svg>
           </button>
           <div id="floats" class="floats" aria-hidden="true"></div>
@@ -81,7 +99,7 @@
           <div class="energy-track">
             <div id="energyFill" class="energy-fill"></div>
           </div>
-          <div class="tip-line">Пока ты офлайн, капибара тоже копит монеты (до 3 часов)</div>
+          <div class="tip-line">Пока ты офлайн, мишка тоже копит монеты (до 3 часов)</div>
         </div>
       </section>
 
@@ -110,7 +128,7 @@
         </div>
 
         <div class="card">
-          <div class="card-title">🍊 Друзья = монеты</div>
+          <div class="card-title">🐻 Друзья = монеты</div>
           <p id="refText" class="small">Приглашай друзей и получай бонусы.</p>
           <input id="refLink" class="ref-input" type="text" readonly value="" />
           <div class="row-btns">
@@ -141,7 +159,7 @@
     </main>
 
     <nav class="bottom-nav">
-      <button class="nav-btn active" data-tab="game" type="button"><span>🍊</span><small>Игра</small></button>
+      <button class="nav-btn active" data-tab="game" type="button"><span>🐻</span><small>Игра</small></button>
       <button class="nav-btn" data-tab="shop" type="button"><span>🛒</span><small>Магазин</small></button>
       <button class="nav-btn" data-tab="bonus" type="button"><span>🎁</span><small>Бонусы</small></button>
       <button class="nav-btn" data-tab="top" type="button"><span>🏆</span><small>Топ</small></button>
@@ -151,7 +169,7 @@
   <!-- Всплывающее окно -->
   <div id="modalOverlay" class="modal-overlay hidden">
     <div class="modal-card">
-      <div class="modal-icon" id="modalIcon">🍊</div>
+      <div class="modal-icon" id="modalIcon">🐻</div>
       <h3 id="modalTitle">С возвращением!</h3>
       <p id="modalText"></p>
       <button id="modalBtn" class="primary-btn" type="button">Отлично!</button>
